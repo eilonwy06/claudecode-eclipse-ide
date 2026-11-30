@@ -4,7 +4,19 @@ All notable changes to Claude Code for Eclipse are documented here.
 
 ---
 
-## [3.2.31] — 2026-11-25 *(current)*
+## [3.2.32] — 2026-11-30 *(current)*
+
+### Added
+- **Claude Code View Font** and **Claude Code View Monospace Font**: set the view's fonts and their sizes (Preferences › General › Appearance › Colors and Fonts) ([@OskarWaldemarsson](https://github.com/OskarWaldemarsson), issue #256).
+- `eclipseTerminal` tool: Claude opens terminals, runs commands, presses keys and reads the output in Eclipse's Terminal view, SSH sessions included. It only works in bypass permissions mode. Use with utmost caution.
+- **Allow Eclipse Terminal control** (Preferences › Claude Code): allows the `eclipseTerminal` tool. Off by default, needs "Allow bypass permissions mode", and shows a warning when ticked.
+
+### Fixed
+- In the Claude Code view, a conversation started before "Allow bypass permissions mode" was ticked can be switched to that mode without reopening it.
+
+---
+
+## [3.2.31] — 2026-11-25
 
 ### Added
 - Agents can be stopped from their card on the Agent map, and finished ones taken off it one by one or all at once with Clear finished ([@Rinzler86](https://github.com/Rinzler86), PR #254).
