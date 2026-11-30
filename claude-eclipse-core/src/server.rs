@@ -74,6 +74,8 @@ pub struct AppState {
     /// Sessions whose client announced itself as a CLI that counts selection lines
     /// from 0. Every other session is sent lines as Eclipse labels them.
     pub sessions_counting_from_zero: Mutex<HashSet<String>>,
+    /// The eclipseTerminal calls the hook has reported as made in bypass permissions mode.
+    pub confirmed_calls: crate::bypass_guard::ConfirmedCalls,
 }
 
 // ---------------------------------------------------------------------------
@@ -176,6 +178,7 @@ impl Server {
             last_selection: Mutex::new(None),
             last_selection_from_zero: Mutex::new(None),
             sessions_counting_from_zero: Mutex::new(HashSet::new()),
+            confirmed_calls: Default::default(),
         });
         let runtime = tokio::runtime::Builder::new_multi_thread()
             .enable_all()
@@ -255,6 +258,7 @@ impl Server {
                 .route("/sse", get(sse_handler))
                 .route("/messages", post(messages_handler))
                 .route("/statusline", post(statusline_handler))
+                .route(crate::bypass_guard::ROUTE, post(pre_tool_use_handler))
                 .with_state(state);
 
             axum::serve(listener, app)
@@ -554,6 +558,43 @@ async fn messages_handler(
 }
 
 // ---------------------------------------------------------------------------
+// /pretooluse — what Claude Code's hook reports before an eclipseTerminal call
+// ---------------------------------------------------------------------------
+
+/// POST /pretooluse, with the workspace server's shared secret as a bearer token.
+/// See `crate::bypass_guard`. Claude Code reads only a 2xx answer as a decision.
+async fn pre_tool_use_handler(
+    State(state): State<Arc<AppState>>,
+    headers: axum::http::HeaderMap,
+    body: Bytes,
+) -> Response {
+    if !is_local_request(&headers) {
+        if crate::is_debug() {
+            crate::elog!("[pre_tool_use_handler] rejected non-local request (Host/Origin not loopback)");
+        }
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    let presented = headers
+        .get(axum::http::header::AUTHORIZATION)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.strip_prefix("Bearer "))
+        .unwrap_or_default();
+    if presented.is_empty() || presented != state.auth_token {
+        if crate::is_debug() {
+            crate::elog!("[pre_tool_use_handler] rejected a report without the server's token");
+        }
+        return StatusCode::UNAUTHORIZED.into_response();
+    }
+    let Ok(hook) = serde_json::from_slice::<serde_json::Value>(&body) else {
+        return StatusCode::BAD_REQUEST.into_response();
+    };
+    match state.confirmed_calls.before_tool(&hook, std::time::Instant::now()) {
+        Some(decision) => axum::Json(decision).into_response(),
+        None => StatusCode::OK.into_response(),
+    }
+}
+
+// ---------------------------------------------------------------------------
 // /statusline — dedicated status-line channel (NOT the MCP tool path)
 // ---------------------------------------------------------------------------
 
@@ -816,6 +857,47 @@ mod tests {
         assert_eq!(status, 401);
         let (status, _) = request(port, "POST", &format!("/statusline?tab=t1&authToken={token}"), &local, "", "{}");
         assert_eq!(status, 200);
+    }
+
+    #[test]
+    fn the_hook_route_takes_reports_only_from_this_machine_with_the_servers_token() {
+        use crate::bypass_guard::{ROUTE, TOOL};
+        let (server, port) = start_server();
+        let local = format!("127.0.0.1:{port}");
+        let bearer = format!("Authorization: Bearer {}\r\n", server.auth_token());
+        let report = |id: &str, mode: &str| {
+            serde_json::json!({
+                "hook_event_name": "PreToolUse", "tool_name": "mcp__eclipse__eclipseTerminal",
+                "tool_use_id": id, "permission_mode": mode,
+            })
+            .to_string()
+        };
+        let confirmed = |id: &str| {
+            let meta = serde_json::json!({ "claudecode/toolUseId": id });
+            server.state.confirmed_calls.take(TOOL, &meta, std::time::Instant::now())
+        };
+        let bypass = report("toolu_1", "bypassPermissions");
+
+        let no_scheme = format!("Authorization: {}\r\n", server.auth_token());
+        for wrong in ["", "Authorization: Bearer wrong\r\n", "Authorization: Bearer \r\n", no_scheme.as_str()] {
+            assert_eq!(request(port, "POST", ROUTE, &local, wrong, &bypass).0, 401, "{wrong}");
+        }
+        assert_eq!(request(port, "POST", ROUTE, "evil.example", &bearer, &bypass).0, 403);
+        let foreign = format!("{bearer}Origin: http://evil.example\r\n");
+        assert_eq!(request(port, "POST", ROUTE, &local, &foreign, &bypass).0, 403);
+        assert_eq!(request(port, "POST", ROUTE, &local, &bearer, "not json").0, 400);
+        assert!(!confirmed("toolu_1"), "none of those confirmed it");
+
+        let (status, body) = request(port, "POST", ROUTE, &local, &bearer, &bypass);
+        assert_eq!(status, 200);
+        assert!(!body.contains("permissionDecision"), "nothing to say about it: {body}");
+        assert!(confirmed("toolu_1"));
+
+        let (status, body) = request(port, "POST", ROUTE, &local, &bearer, &report("toolu_2", "default"));
+        assert_eq!(status, 200, "only a 2xx answer is read as a decision");
+        assert!(body.to_ascii_lowercase().contains("content-type: application/json"), "{body}");
+        assert!(body.contains(r#""permissionDecision":"deny""#), "{body}");
+        assert!(!confirmed("toolu_2"));
     }
 
     #[test]

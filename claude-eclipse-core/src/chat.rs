@@ -116,6 +116,9 @@ struct ProcHandle {
     /// What the process cannot change about itself once running ([`spawn_signature`]).
     /// A mismatch on the next send replaces it; every other setting is sent to it live.
     spawn_sig: String,
+    /// Whether it was launched able to enter bypass mode ([`ALLOW_SKIP_FLAG`]), which the
+    /// CLI otherwise refuses for as long as the process runs ([`replaced_to_enter_bypass`]).
+    can_enter_bypass: bool,
     alive: AtomicBool,
     /// Whether `claude-in-chrome` has been added to this process over
     /// `mcp_set_servers`. Per process, but a process replacing it on the same
@@ -304,6 +307,15 @@ fn spawn_signature(
             claude_cmd, workspace_root, mcp_port, mcp_auth_token, auto_at_launch)
 }
 
+/// Whether a running process has to be replaced because bypass mode was picked: it was
+/// launched before the user allowed that mode, so the CLI refuses to switch it while the
+/// view shows the mode as on. Only between turns, as replacing it would cut a reply off;
+/// the first message after the turn does it. `auto_live` is as for [`spawn_signature`],
+/// which decides where the mode is a launch-time choice.
+fn replaced_to_enter_bypass(perm_mode: &str, auto_live: bool, can_enter: bool, in_turn: bool) -> bool {
+    perm_mode == "bypassPermissions" && auto_live && !can_enter && !in_turn
+}
+
 /// The `--settings` JSON for Ultracode at launch. A plain boolean with no Default state
 /// (unlike model/effort), so always passed explicitly — the GUI's per-tab preference
 /// overrides the user's own settings.json, same as --effort/--model/--permission-mode
@@ -317,6 +329,21 @@ fn flag_settings_arg(ultracode: bool) -> String {
     } else {
         serde_json::json!({ "ultracode": false }).to_string()
     }
+}
+
+/// The `--settings` JSON a conversation is launched with: Ultracode's, and the hook that
+/// reports the conversation's mode when there is one (see [`crate::bypass_guard`]). The
+/// hook adds to the user's own rather than replacing them, and stays in force when
+/// Ultracode is switched on the running process (both verified on 2.1.332).
+fn launch_settings_arg(ultracode: bool, hooks: Option<serde_json::Value>) -> String {
+    let Some(hooks) = hooks else { return flag_settings_arg(ultracode) };
+    let mut settings = if ultracode {
+        ultracode_settings(true)
+    } else {
+        serde_json::json!({ "ultracode": false })
+    };
+    settings["hooks"] = hooks;
+    settings.to_string()
 }
 
 /// The flag settings that switch Ultracode on or off on a running process.
@@ -1102,13 +1129,17 @@ impl ChatManager {
             }
         };
 
-        let sig = spawn_signature(&claude_cmd, &workspace_root, mcp_port, &mcp_auth_token, &perm_mode,
-                                  allow_skip_flag(&claude_cmd));
+        let auto_live = allow_skip_flag(&claude_cmd);
+        let sig = spawn_signature(&claude_cmd, &workspace_root, mcp_port, &mcp_auth_token, &perm_mode, auto_live);
         let want = LiveSettings::new(&perm_mode, &effort, &model, &thinking, ultracode);
 
-        let mut proc_opt = { self.state.lock().unwrap().proc.clone() };
+        let (mut proc_opt, in_turn) = {
+            let s = self.state.lock().unwrap();
+            (s.proc.clone(), s.awaiting)
+        };
         let reusable = proc_opt.as_ref().is_some_and(|p| {
             !p.is_dead() && p.spawn_sig == sig && p.serves(&resume_id)
+                && !replaced_to_enter_bypass(&perm_mode, auto_live, p.can_enter_bypass, in_turn)
                 && apply_live_settings(p, &want).is_ok()
         });
         if reusable {
@@ -1430,11 +1461,12 @@ impl ChatManager {
         callbacks: Arc<jni::objects::GlobalRef>,
     ) {
         let cancel = Arc::new(AtomicBool::new(false));
-        {
+        // Whether this message joins a turn already under way.
+        let in_turn = {
             let mut s = self.state.lock().unwrap();
             s.cancel = Arc::clone(&cancel);
-            s.awaiting = true;
-        }
+            std::mem::replace(&mut s.awaiting, true)
+        };
         let state = Arc::clone(&self.state);
         let spawn_lock = Arc::clone(&self.spawn_lock);
 
@@ -1443,8 +1475,9 @@ impl ChatManager {
             .spawn(move || {
                 fire_void(&java_vm, &callbacks, "onStreamStart");
 
+                let auto_live = allow_skip_flag(&claude_cmd);
                 let sig = spawn_signature(&claude_cmd, &workspace_root, mcp_port, &mcp_auth_token, &perm_mode,
-                                          allow_skip_flag(&claude_cmd));
+                                          auto_live);
                 let want = LiveSettings::new(&perm_mode, &effort, &model, &thinking, ultracode);
 
                 // From the look at the tab's process to installing a new one (ChatManager::spawn_lock).
@@ -1460,6 +1493,7 @@ impl ChatManager {
                 let reusable = match &proc_opt {
                     Some(p) => {
                         if p.is_dead() || p.spawn_sig != sig || !p.serves(&resume_id)
+                            || replaced_to_enter_bypass(&perm_mode, auto_live, p.can_enter_bypass, in_turn)
                             || apply_live_settings(p, &want).is_err()
                         {
                             retire_proc(&state, p);
@@ -1923,7 +1957,8 @@ fn spawn_persistent(
     // a switch to Auto does it run unasked. Gated twice: a CLI that does not know the
     // flag would abort on it, and the preference behind `live_auto_mode` exists because
     // this is also what lets another device put the conversation into Auto.
-    if allow_skip_flag(claude_cmd) {
+    let can_enter_bypass = allow_skip_flag(claude_cmd);
+    if can_enter_bypass {
         cmd_args.push(ALLOW_SKIP_FLAG.into());
     }
     // The CLI says back the user-side lines it did not get from us: a background task's
@@ -1952,7 +1987,10 @@ fn spawn_persistent(
         cmd_args.push(perm_mode.to_string());
     }
     cmd_args.push("--settings".into());
-    cmd_args.push(flag_settings_arg(ultracode));
+    cmd_args.push(launch_settings_arg(
+        ultracode,
+        crate::bypass_guard::hooks_for(can_enter_bypass, claude_cmd, mcp_port),
+    ));
     if mcp_port > 0 {
         // Keep the eclipse MCP server registered so its IDE tools stay available
         // to the chat exactly as before.
@@ -2056,6 +2094,7 @@ fn spawn_persistent(
         child: Mutex::new(child),
         session_id: Mutex::new(None),
         spawn_sig,
+        can_enter_bypass,
         alive: AtomicBool::new(true),
         chrome_enabled: AtomicBool::new(false),
         spawn_resume: resume_id.to_string(),
@@ -4485,6 +4524,24 @@ mod tests {
     }
 
     #[test]
+    fn a_process_launched_unable_to_enter_bypass_is_replaced_for_it_between_turns() {
+        use super::replaced_to_enter_bypass as replaced;
+        // Bypass was allowed after this process had started: the CLI refuses to switch it,
+        // while the view would go on showing the mode as on.
+        assert!(replaced("bypassPermissions", true, false, false));
+        // Not in the middle of a reply, which would be cut off: the next message does it.
+        assert!(!replaced("bypassPermissions", true, false, true));
+        // One launched able to enter the mode is switched live, as before.
+        assert!(!replaced("bypassPermissions", true, true, false));
+        // No other mode needs it.
+        for mode in ["", "default", "acceptEdits", "plan", "auto"] {
+            assert!(!replaced(mode, true, false, false), "{mode}");
+        }
+        // Where the mode is a launch-time choice, the spawn signature decides, as before.
+        assert!(!replaced("bypassPermissions", false, false, false));
+    }
+
+    #[test]
     fn only_what_a_live_process_cannot_change_replaces_it() {
         use super::{spawn_signature, thinking_request, LiveSettings};
         // On a CLI that takes the allow flag, NO launch setting is in the signature:
@@ -4910,6 +4967,20 @@ mod ultracode_tests {
         assert_eq!(ultracode_settings(true), json!({ "ultracode": true, "enableWorkflows": true }));
         let launch: serde_json::Value = serde_json::from_str(&flag_settings_arg(true)).unwrap();
         assert_eq!(launch, json!({ "ultracode": true, "enableWorkflows": true }));
+    }
+
+    #[test]
+    fn a_hook_is_added_to_the_launch_settings_and_without_one_they_stay_as_they_were() {
+        for on in [false, true] {
+            assert_eq!(super::launch_settings_arg(on, None), flag_settings_arg(on));
+
+            let hooks = json!({ "PreToolUse": [] });
+            let with: serde_json::Value =
+                serde_json::from_str(&super::launch_settings_arg(on, Some(hooks.clone()))).unwrap();
+            let mut expected: serde_json::Value = serde_json::from_str(&flag_settings_arg(on)).unwrap();
+            expected["hooks"] = hooks;
+            assert_eq!(with, expected);
+        }
     }
 
     #[test]

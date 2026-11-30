@@ -308,6 +308,35 @@ window.onTheme = (mode, tabBg, tabBgActive) => {
   if (tabBgActive) root.setProperty('--tab-bg-active', tabBgActive); else root.removeProperty('--tab-bg-active');
 };
 
+/* The Claude Code View Font and Claude Code View Monospace Font (General > Appearance >
+   Colors and Fonts), pushed by ClaudeGuiView.pushFonts() as {name, height, defName,
+   defHeight} or null. Every font size in the stylesheets is var(--view-font-size, 13px) or
+   var(--mono-font-size, 12px), less or more a few px, and every font list is
+   var(--view-font-family, …) or var(--mono-font-family, …) around the one the view had
+   before, so a font left at its default sets nothing and the view stays as it was. A
+   changed size scales from that default (10pt is 13px, 12pt is 15.6px), so a size the user
+   picks moves every text size in step; a changed family is put in front of a generic one. */
+const VIEW_FONT_BASE_PX = 13, MONO_FONT_BASE_PX = 12;
+function applyViewFont(kind, f, basePx, generic) {
+  const root = document.documentElement.style;
+  const sizeVar = '--' + kind + '-font-size', familyVar = '--' + kind + '-font-family';
+  if (!f || !f.name || !(f.height > 0) || !(f.defHeight > 0)) {
+    root.removeProperty(sizeVar); root.removeProperty(familyVar);
+    return 'default';
+  }
+  const sameFamily = String(f.name).toLowerCase() === String(f.defName || '').toLowerCase();
+  if (sameFamily) root.removeProperty(familyVar);
+  else root.setProperty(familyVar, '"' + String(f.name).replace(/[\\"]/g, '\\$&').replace(/[\r\n]/g, ' ') + '", ' + generic);
+  const px = Math.round(basePx * f.height / f.defHeight * 100) / 100;
+  if (f.height === f.defHeight) root.removeProperty(sizeVar); else root.setProperty(sizeVar, px + 'px');
+  return (sameFamily ? 'default family' : f.name) + ', ' + (f.height === f.defHeight ? 'default size' : px + 'px');
+}
+window.onFonts = (view, mono) => {
+  const v = applyViewFont('view', view, VIEW_FONT_BASE_PX, 'sans-serif');
+  const m = applyViewFont('mono', mono, MONO_FONT_BASE_PX, 'monospace');
+  try { if (window.__ccDebug && window._debugLog) window._debugLog('[FONT] view: ' + v + ' | monospace: ' + m); } catch (e) {}
+};
+
 /* Which of a question's options an answer names, and what is left over (an "Other" answer).
    A single-select answer is one label. A multi-select one is the ticked labels joined by ", ",
    then perhaps the typed text, so labels are taken off the front one at a time, the longest that

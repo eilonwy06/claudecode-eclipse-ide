@@ -201,6 +201,27 @@ class TerminalLaunchArgsTest {
     }
 
     @Test
+    void aHookIsWrittenBesideTheOtherSettings() {
+        JsonObject settings = new JsonObject();
+        TerminalLaunchArgs.applyThinking(settings, false);
+
+        TerminalLaunchArgs.applyHooks(settings, "{\"PreToolUse\":[{\"matcher\":\"x\"}]}");
+
+        assertEquals("{\"alwaysThinkingEnabled\":false,\"hooks\":{\"PreToolUse\":[{\"matcher\":\"x\"}]}}",
+                settings.toString());
+    }
+
+    @Test
+    void withNoHookTheSettingsStayAsTheyWere() {
+        JsonObject settings = new JsonObject();
+
+        TerminalLaunchArgs.applyHooks(settings, "");
+        TerminalLaunchArgs.applyHooks(settings, null);
+
+        assertEquals("{}", settings.toString());
+    }
+
+    @Test
     void theToolServerConfigNamesThePluginsServerOnItsPort() {
         assertEquals("{\"mcpServers\":{\"eclipse\":{\"type\":\"sse\",\"url\":\"http://127.0.0.1:10123/sse\"}}}",
                 TerminalLaunchArgs.mcpConfigJson(10123));

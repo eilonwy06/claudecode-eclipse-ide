@@ -38,6 +38,17 @@ public final class Constants {
      *  session is launched the same way: able to be switched into that mode, not in it. */
     public static final String PREF_LIVE_AUTO_MODE = "liveAutoMode";
 
+    /** Whether the eclipseTerminal tool may work in Eclipse's own Terminal view: open a
+     *  terminal, run commands, press keys and read what is shown, remote sessions included.
+     *  Off by default, and read on every call of the tool. Counts only while
+     *  {@link #PREF_LIVE_AUTO_MODE} is on, and is unticked when that is. The tool works only
+     *  for a conversation in bypass permissions mode (see mcp.BypassModeTool). */
+    public static final String PREF_ECLIPSE_TERMINAL = "eclipseTerminalControl";
+
+    /** Whether the warning shown when {@link #PREF_ECLIPSE_TERMINAL} is ticked was told not
+     *  to be shown again. Hides only the warning (see ui.EclipseTerminalWarning). */
+    public static final String PREF_ECLIPSE_TERMINAL_WARNING_HIDDEN = "eclipseTerminalWarningHidden";
+
     /** The permission mode a conversation starts in, in the Claude Code view and the
      *  Claude Terminal: a value of the VS Code extension's setting of the same name, empty
      *  for unset. Read through ui.InitialPermissionMode, which also keeps bypass permissions

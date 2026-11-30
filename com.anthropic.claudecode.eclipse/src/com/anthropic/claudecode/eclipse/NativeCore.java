@@ -169,6 +169,13 @@ public final class NativeCore {
          * @return          JSON string matching McpToolResult.toJson()
          */
         String executeEclipseTool(String toolName, String argsJson);
+
+        /**
+         * The same, for a call confirmed as made by a conversation in bypass permissions
+         * mode. A method of its own because nothing a client sends can choose it, and a
+         * library from before it never calls it.
+         */
+        String executeEclipseToolInBypassMode(String toolName, String argsJson);
     }
 
     /**
@@ -1147,6 +1154,16 @@ public final class NativeCore {
      * started after the call; the ones already running keep what they launched with.
      */
     public static native void setLiveAutoMode(boolean enabled);
+
+    /**
+     * The hook that reports a conversation's permission mode before each eclipseTerminal
+     * call, for a Claude Terminal session: the JSON of the {@code hooks} setting, or an
+     * empty string when the session cannot enter bypass permissions mode
+     * ({@link #setLiveAutoMode}) or the CLI behind {@code claudeCmd} does not know what the
+     * hook takes. The tool's own preference plays no part, so that ticking it counts at
+     * once. Reads through the CLI's program the first time.
+     */
+    public static native String eclipseTerminalHooks(String claudeCmd, int mcpPort);
 
     /**
      * Whether the CLI that {@code claudeCmd} runs knows {@code flag}, read from the

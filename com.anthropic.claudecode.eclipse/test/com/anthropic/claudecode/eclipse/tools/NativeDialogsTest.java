@@ -114,6 +114,15 @@ class NativeDialogsTest {
     }
 
     @Test
+    void anotherEclipsesEclipseTerminalWarningIsMarkedAsTheUsers() {
+        JsonObject warning = dialog("os-9-aa", EclipseTerminalTool.WARNING_TITLE, true);
+
+        NativeDialogs.markForUserOnly(of(warning));
+
+        assertTrue(warning.has("forUserOnly"));
+    }
+
+    @Test
     void whereTheNativeSideNeverListsSwtShellsANativeDialogOfTheSameTitleIsKept() {
         // A "Save As" dialog of Eclipse's that has opened the system's "Save As" chooser.
         JsonArray swt = of(dialog("swt-1", "Save As", false));

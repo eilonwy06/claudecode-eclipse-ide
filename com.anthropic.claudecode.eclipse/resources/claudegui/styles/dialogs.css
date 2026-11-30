@@ -10,15 +10,15 @@
 #actions-menu .item .trail { margin-left: auto; flex-shrink: 0; color: var(--fg-dim); display: flex; align-items: center; }
 /* A slash command: its name in the code face, what it does after it, cut first. */
 #actions-menu .item.cmd .txt { flex-direction: row; align-items: baseline; gap: 10px; }
-#actions-menu .item.cmd .txt .lbl { flex: 0 1 auto; font-family: 'Cascadia Code','Consolas',monospace; }
-#actions-menu .item.cmd .txt .d { flex: 1 100 auto; min-width: 0; text-align: right; color: var(--fg-dim); font-size: 11px;
+#actions-menu .item.cmd .txt .lbl { flex: 0 1 auto; font-family: var(--mono-font-family, 'Cascadia Code','Consolas',monospace); }
+#actions-menu .item.cmd .txt .d { flex: 1 100 auto; min-width: 0; text-align: right; color: var(--fg-dim); font-size: calc(var(--view-font-size, 13px) - 2px);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #actions-menu .item.cmd .hint { color: var(--fg-faint); margin-left: 6px; }
 /* The last row of Support: what is installed, said quietly. */
-#actions-menu .ver { padding: 2px 8px 4px; color: var(--fg-faint); font-size: 10.5px; text-align: right; }
+#actions-menu .ver { padding: 2px 8px 4px; color: var(--fg-faint); font-size: calc(var(--view-font-size, 13px) - 2.5px); text-align: right; }
 /* While a folder's commands are on their way: the ring the page already spins, and the
    word the History and Bookmarks panels use. Never selectable. */
-.loading-row { display: flex; align-items: center; gap: 8px; padding: 5px 8px; color: var(--fg-dim); font-size: 12px; }
+.loading-row { display: flex; align-items: center; gap: 8px; padding: 5px 8px; color: var(--fg-dim); font-size: calc(var(--view-font-size, 13px) - 1px); }
 .spin-ring { width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--fg-faint);
   border-top-color: var(--fg-dim); animation: spin .8s linear infinite; flex-shrink: 0; }
 
@@ -45,7 +45,7 @@
   box-shadow: 0 12px 40px var(--shadow); padding: 14px 16px; box-sizing: border-box; }
 #cli-win.wide { width: 560px; }
 #cli-win .cw-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; flex-shrink: 0; }
-#cli-win .cw-title { flex: 1 1 auto; min-width: 0; font-size: 14px; font-weight: 600; color: var(--fg);
+#cli-win .cw-title { flex: 1 1 auto; min-width: 0; font-size: calc(var(--view-font-size, 13px) + 1px); font-weight: 600; color: var(--fg);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #cli-win .cw-x, #cli-win .cw-back { color: var(--fg-dim); cursor: pointer; padding: 3px; border-radius: 4px; display: flex; flex-shrink: 0; }
 #cli-win .cw-x:hover, #cli-win .cw-back:hover { background: var(--bg-hover); color: var(--fg); }
@@ -55,24 +55,24 @@
 #cli-win .cw-body::-webkit-scrollbar-thumb, #cli-win .cw-list::-webkit-scrollbar-thumb,
 #cli-win .cw-pre::-webkit-scrollbar-thumb { background: var(--scrollbar); border-radius: 5px; }
 #cli-win .cw-fixed { flex-shrink: 0; }
-#cli-win .cw-dim { color: var(--fg-dim); font-size: 12.5px; padding: 4px 0; line-height: 1.45; }
-#cli-win .cw-text { color: var(--fg-soft); font-size: 12.5px; line-height: 1.5; margin: 0 0 10px; }
-#cli-win .cw-sec { color: var(--fg-soft); font-size: 12px; font-weight: 600; margin: 12px 0 6px; }
-#cli-win .cw-sec.caps { color: var(--fg-dim); font-size: 10.5px; letter-spacing: .04em; text-transform: uppercase;
+#cli-win .cw-dim { color: var(--fg-dim); font-size: calc(var(--view-font-size, 13px) - 0.5px); padding: 4px 0; line-height: 1.45; }
+#cli-win .cw-text { color: var(--fg-soft); font-size: calc(var(--view-font-size, 13px) - 0.5px); line-height: 1.5; margin: 0 0 10px; }
+#cli-win .cw-sec { color: var(--fg-soft); font-size: calc(var(--view-font-size, 13px) - 1px); font-weight: 600; margin: 12px 0 6px; }
+#cli-win .cw-sec.caps { color: var(--fg-dim); font-size: calc(var(--view-font-size, 13px) - 2.5px); letter-spacing: .04em; text-transform: uppercase;
   display: flex; align-items: center; justify-content: space-between; }
-#cli-win .cw-msg { border: 1px solid var(--red); border-radius: 6px; padding: 7px 10px; font-size: 12.5px;
+#cli-win .cw-msg { border: 1px solid var(--red); border-radius: 6px; padding: 7px 10px; font-size: calc(var(--view-font-size, 13px) - 0.5px);
   line-height: 1.45; margin-bottom: 10px; color: var(--red); background: var(--red-bg); word-break: break-word; }
-#cli-win .cw-note { color: var(--fg-dim); font-size: 12px; margin: 6px 0; }
-#cli-win .cw-link { color: var(--fg-dim); font-size: 12px; text-decoration: none; cursor: pointer; }
+#cli-win .cw-note { color: var(--fg-dim); font-size: calc(var(--view-font-size, 13px) - 1px); margin: 6px 0; }
+#cli-win .cw-link { color: var(--fg-dim); font-size: calc(var(--view-font-size, 13px) - 1px); text-decoration: none; cursor: pointer; }
 #cli-win .cw-link:hover { color: var(--fg); text-decoration: underline; }
 #cli-win .cw-link.danger { color: var(--red); }
 #cli-win .cw-input { width: 100%; box-sizing: border-box; background: var(--bg-code); color: var(--fg);
-  border: 1px solid var(--border); border-radius: 5px; padding: 6px 9px; font-size: 12.5px; font-family: inherit; outline: none; }
+  border: 1px solid var(--border); border-radius: 5px; padding: 6px 9px; font-size: calc(var(--view-font-size, 13px) - 0.5px); font-family: inherit; outline: none; }
 #cli-win .cw-input:focus { border-color: var(--sel); }
 #cli-win .cw-input::placeholder { color: var(--fg-faint); }
 #cli-win .cw-filter { margin-bottom: 8px; }
 #cli-win .cw-btn { display: block; width: 100%; box-sizing: border-box; margin-top: 8px; padding: 7px 10px; border-radius: 6px;
-  border: 1px solid var(--border); background: transparent; color: var(--fg-soft); font-size: 12.5px;
+  border: 1px solid var(--border); background: transparent; color: var(--fg-soft); font-size: calc(var(--view-font-size, 13px) - 0.5px);
   font-family: inherit; cursor: pointer; text-align: center; }
 #cli-win .cw-btn:hover:not(:disabled) { background: var(--bg-hover); color: var(--fg); }
 #cli-win .cw-btn:disabled { opacity: .55; cursor: default; }
@@ -86,26 +86,26 @@
 #cli-win .cw-item:last-child { border-bottom: none; }
 #cli-win .cw-item:hover, #cli-win .cw-item.sel { background: var(--bg-hover); }
 #cli-win .cw-item .top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
-#cli-win .cw-item .name { color: var(--fg); font-size: 12.5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#cli-win .cw-item .meta { color: var(--fg-dim); font-size: 11px; flex-shrink: 0; }
-#cli-win .cw-item .desc { color: var(--fg-dim); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#cli-win .cw-item .name { color: var(--fg); font-size: calc(var(--view-font-size, 13px) - 0.5px); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#cli-win .cw-item .meta { color: var(--fg-dim); font-size: calc(var(--view-font-size, 13px) - 2px); flex-shrink: 0; }
+#cli-win .cw-item .desc { color: var(--fg-dim); font-size: calc(var(--view-font-size, 13px) - 1.5px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* A bordered row with a switch at its right end. */
 #cli-win .cw-toggle { display: flex; align-items: center; justify-content: space-between; gap: 10px;
-  border: 1px solid var(--border); border-radius: 6px; padding: 8px 11px; margin-bottom: 10px; color: var(--fg); font-size: 12.5px; }
-#cli-win .cw-keys { color: var(--fg-dim); font-size: 11.5px; margin-top: 10px; }
-#cli-win .cw-keys kbd { font-family: 'Cascadia Code','Consolas',monospace; font-size: 10.5px; background: var(--bg-chip);
+  border: 1px solid var(--border); border-radius: 6px; padding: 8px 11px; margin-bottom: 10px; color: var(--fg); font-size: calc(var(--view-font-size, 13px) - 0.5px); }
+#cli-win .cw-keys { color: var(--fg-dim); font-size: calc(var(--view-font-size, 13px) - 1.5px); margin-top: 10px; }
+#cli-win .cw-keys kbd { font-family: var(--mono-font-family, 'Cascadia Code','Consolas',monospace); font-size: calc(var(--mono-font-size, 12px) - 1.5px); background: var(--bg-chip);
   color: var(--fg-soft); border-radius: 3px; padding: 1px 5px; margin: 0 2px; }
 /* A label and its value, the Status dialog's rows. */
-#cli-win .cw-kv { display: flex; gap: 12px; padding: 3px 0; font-size: 12.5px; }
+#cli-win .cw-kv { display: flex; gap: 12px; padding: 3px 0; font-size: calc(var(--view-font-size, 13px) - 0.5px); }
 #cli-win .cw-kv .k { flex: 0 0 132px; color: var(--fg-dim); }
 #cli-win .cw-kv .v { flex: 1 1 auto; min-width: 0; color: var(--fg); word-break: break-word; }
 #cli-win .cw-pre { border: 1px solid var(--border); border-radius: 6px; background: var(--bg-code); color: var(--fg);
-  font-family: 'Cascadia Code','Consolas',monospace; font-size: 12px; line-height: 1.45; padding: 10px 12px;
+  font-family: var(--mono-font-family, 'Cascadia Code','Consolas',monospace); font-size: var(--mono-font-size, 12px); line-height: 1.45; padding: 10px 12px;
   max-height: 300px; overflow: auto; white-space: pre-wrap; word-break: break-word; margin: 0; }
 /* A plan (/plan): Markdown, drawn as a reply is. */
-#cli-win .cw-plan { color: var(--fg); font-size: 13px; line-height: 1.5; word-break: break-word; }
+#cli-win .cw-plan { color: var(--fg); font-size: var(--view-font-size, 13px); line-height: 1.5; word-break: break-word; }
 /* A list of paths or names, in the code face, with no box round it. */
-#cli-win .cw-mono { font-family: 'Cascadia Code','Consolas',monospace; font-size: 12px; line-height: 1.5;
+#cli-win .cw-mono { font-family: var(--mono-font-family, 'Cascadia Code','Consolas',monospace); font-size: var(--mono-font-size, 12px); line-height: 1.5;
   color: var(--fg); word-break: break-word; padding: 0 0 8px; }
 #cli-win textarea.cw-pre { width: 100%; box-sizing: border-box; min-height: 220px; resize: vertical; outline: none; }
 #cli-win .cw-status-ok { color: var(--green); }
@@ -114,10 +114,10 @@
 /* A permission rule: what it allows, where it is written, how to take it out. */
 #cli-win .rule { border: 1px solid var(--border); border-radius: 6px; padding: 7px 10px; margin-bottom: 5px; }
 #cli-win .rule .top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
-#cli-win .rule .text { font-family: 'Cascadia Code','Consolas',monospace; font-size: 12px; color: var(--fg);
+#cli-win .rule .text { font-family: var(--mono-font-family, 'Cascadia Code','Consolas',monospace); font-size: var(--mono-font-size, 12px); color: var(--fg);
   min-width: 0; word-break: break-all; white-space: pre-wrap; }
-#cli-win .rule .src { color: var(--fg-dim); font-size: 11px; flex-shrink: 0; white-space: nowrap; }
-#cli-win .rule .say { color: var(--fg-dim); font-size: 11px; margin-top: 3px; word-break: break-word; }
+#cli-win .rule .src { color: var(--fg-dim); font-size: calc(var(--view-font-size, 13px) - 2px); flex-shrink: 0; white-space: nowrap; }
+#cli-win .rule .say { color: var(--fg-dim); font-size: calc(var(--view-font-size, 13px) - 2px); margin-top: 3px; word-break: break-word; }
 
 /* ---- the Slash commands window ----
    One row per command, each as tall as its text and no taller, with a hair between them. */
@@ -127,11 +127,11 @@
   border: 1px solid var(--border); border-radius: 5px; padding: 3px 9px; cursor: pointer; background: var(--bg-code); }
 #cli-win .sc-row:hover, #cli-win .sc-row.sel { background: var(--bg-hover); border-color: var(--fg-faint); }
 #cli-win .sc-row.inert { cursor: default; opacity: .7; }
-#cli-win .sc-name { font-family: 'Cascadia Code','Consolas',monospace; font-size: 12.5px; line-height: 1.35; color: var(--fg);
+#cli-win .sc-name { font-family: var(--mono-font-family, 'Cascadia Code','Consolas',monospace); font-size: calc(var(--mono-font-size, 12px) + 0.5px); line-height: 1.35; color: var(--fg);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#cli-win .sc-sub { font-size: 10.5px; line-height: 1.3; color: var(--fg-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#cli-win .sc-sub { font-size: calc(var(--view-font-size, 13px) - 2.5px); line-height: 1.3; color: var(--fg-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #cli-win .sc-state { flex: 0 0 auto; display: flex; align-items: center; justify-content: center; min-width: 34px;
-  border: 1px solid var(--border); border-radius: 5px; padding: 0 8px; font-size: 11.5px; color: var(--fg-soft); background: var(--bg-code); }
+  border: 1px solid var(--border); border-radius: 5px; padding: 0 8px; font-size: calc(var(--view-font-size, 13px) - 1.5px); color: var(--fg-soft); background: var(--bg-code); }
 
 /* Opened by typing / in the composer: the composer is the filter, so the box is put away. */
 #actions-menu.typed #actions-slash-filter { display: none; }
@@ -144,8 +144,8 @@
 #cli-win .cw-opt { border: 1px solid var(--border); border-radius: 5px; padding: 6px 9px; margin-bottom: 5px; cursor: pointer; }
 #cli-win .cw-opt:hover { background: var(--bg-hover); }
 #cli-win .cw-opt.selected { background: var(--bg-hover); border-color: var(--fg-faint); }
-#cli-win .cw-opt .name { color: var(--fg); font-size: 12.5px; }
-#cli-win .cw-opt .desc { color: var(--fg-dim); font-size: 11.5px; word-break: break-all; }
+#cli-win .cw-opt .name { color: var(--fg); font-size: calc(var(--view-font-size, 13px) - 0.5px); }
+#cli-win .cw-opt .desc { color: var(--fg-dim); font-size: calc(var(--view-font-size, 13px) - 1.5px); word-break: break-all; }
 /* A mode row (Sandbox): its text on the left, the check of the one in use on the right.
    .locked is a mode a higher-priority configuration has fixed: shown, not clickable. */
 #cli-win .cw-opt.has-check { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
@@ -161,8 +161,8 @@
 #cli-win .cw-addrow { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
 #cli-win .cw-addrow .cw-input { flex: 1 1 auto; min-width: 0; }
 #cli-win .cw-addrow .cw-btn { flex: 0 0 auto; width: auto; margin-top: 0; padding: 7px 14px; }
-#cli-win .cw-check { display: block; color: var(--fg); font-size: 12.5px; margin: 10px 0 2px; cursor: pointer; }
-#cli-win .cw-input.mono { font-family: 'Cascadia Code','Consolas',monospace; }
+#cli-win .cw-check { display: block; color: var(--fg); font-size: calc(var(--view-font-size, 13px) - 0.5px); margin: 10px 0 2px; cursor: pointer; }
+#cli-win .cw-input.mono { font-family: var(--mono-font-family, 'Cascadia Code','Consolas',monospace); }
 #cli-win textarea.cw-input { min-height: 62px; resize: vertical; }
 
 /* The one action a system line can carry (Reload Claude). */
@@ -171,7 +171,7 @@
 
 /* Focus view: a run of tool calls is one line until it is opened; thinking is put away. */
 #app.focus-view .turn > .tool-line:not(.fold-open), #app.focus-view .turn > .a-item.think { display: none; }
-.tool-fold { cursor: pointer; color: var(--fg-dim); font-size: 12.5px; }
+.tool-fold { cursor: pointer; color: var(--fg-dim); font-size: calc(var(--view-font-size, 13px) - 0.5px); }
 .tool-fold:hover { color: var(--fg); }
 .tool-fold .tf-chev { margin-left: 4px; display: inline-flex; vertical-align: middle; transform: rotate(-90deg); transition: transform .1s; }
 .tool-fold.open .tf-chev { transform: none; }
@@ -185,7 +185,7 @@
 
 /* The sign-in screens: a line under each way of signing in, a field with something beside
    it (the address and its copy button, a code and its Submit), a link inside a sentence. */
-#cli-win .cw-under { color: var(--fg-dim); font-size: 11.5px; margin: 4px 0 2px; text-align: center; }
+#cli-win .cw-under { color: var(--fg-dim); font-size: calc(var(--view-font-size, 13px) - 1.5px); margin: 4px 0 2px; text-align: center; }
 #cli-win .cw-row { display: flex; align-items: center; gap: 6px; margin: 0 0 10px; }
 #cli-win .cw-row .cw-input { flex: 1 1 auto; min-width: 0; }
 #cli-win .cw-row .cw-btn { width: auto; margin-top: 0; flex-shrink: 0; }
@@ -194,10 +194,10 @@
 #cli-win .cw-a { color: var(--link); cursor: pointer; }
 #cli-win .cw-a:hover { text-decoration: underline; }
 /* A caution, between .cw-msg's error and .cw-note's aside: the menu works, with a catch. */
-#cli-win .cw-warn { border: 1px solid var(--warn-border); border-radius: 6px; padding: 7px 10px; font-size: 12.5px;
+#cli-win .cw-warn { border: 1px solid var(--warn-border); border-radius: 6px; padding: 7px 10px; font-size: calc(var(--view-font-size, 13px) - 0.5px);
   line-height: 1.45; margin-bottom: 10px; color: var(--warn-fg); background: var(--warn-bg); word-break: break-word; }
 /* Good news, where .cw-msg is bad. */
-#cli-win .cw-ok { border: 1px solid var(--green); border-radius: 6px; padding: 7px 10px; font-size: 12.5px;
+#cli-win .cw-ok { border: 1px solid var(--green); border-radius: 6px; padding: 7px 10px; font-size: calc(var(--view-font-size, 13px) - 0.5px);
   line-height: 1.45; margin-bottom: 10px; color: var(--green); }
 
 /* The login screen: the sign-in window filling the view, with no frame, no title bar and
@@ -217,7 +217,7 @@
 #cli-win .cl-bar { margin-bottom: 10px; flex-shrink: 0; }
 /* The header over the Changelog when a newer version is out. */
 #cli-win .cl-update { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; flex-shrink: 0; margin: 0 0 10px;
-  padding: 7px 10px; border: 1px solid var(--accent); border-radius: 6px; font-size: 12.5px; color: var(--fg); }
+  padding: 7px 10px; border: 1px solid var(--accent); border-radius: 6px; font-size: calc(var(--view-font-size, 13px) - 0.5px); color: var(--fg); }
 #cli-win .cl-update .cl-update-text { flex: 1 1 auto; min-width: 0; }
 #cli-win .cl-update .cw-btn { flex: 0 0 auto; width: auto; margin-top: 0; padding: 4px 12px; }
 #cli-win .cl-main { flex: 1 1 auto; min-height: 0; display: flex; gap: 0;
@@ -225,10 +225,10 @@
 /* The rail: a timeline, one dot per version, the line through them. */
 #cli-win .cl-rail { flex: 0 0 158px; overflow-y: auto; border-right: 1px solid var(--border);
   background: var(--bg-soft); padding: 4px 0 8px; }
-#cli-win .cl-line { color: var(--fg-faint); font-size: 10.5px; letter-spacing: .04em; font-weight: 600;
+#cli-win .cl-line { color: var(--fg-faint); font-size: calc(var(--view-font-size, 13px) - 2.5px); letter-spacing: .04em; font-weight: 600;
   padding: 8px 12px 3px 26px; }
 #cli-win .cl-ver { position: relative; display: flex; align-items: baseline; gap: 6px; padding: 4px 10px 4px 26px;
-  cursor: pointer; font-size: 12px; }
+  cursor: pointer; font-size: calc(var(--view-font-size, 13px) - 1px); }
 #cli-win .cl-ver::before { content: ''; position: absolute; left: 13px; top: 0; bottom: 0; width: 1px; background: var(--border); }
 #cli-win .cl-ver:hover { background: var(--bg-hover); }
 #cli-win .cl-ver.sel { background: var(--menu-hover); }
@@ -237,32 +237,32 @@
 #cli-win .cl-ver.sel .cl-dot { background: var(--accent); border-color: var(--accent); }
 #cli-win .cl-ver.installed .cl-dot { border-color: var(--green); box-shadow: 0 0 0 2px var(--green-bg); }
 #cli-win .cl-ver.installed.sel .cl-dot { background: var(--green); }
-#cli-win .cl-v { flex: 1 1 auto; min-width: 0; color: var(--fg-soft); font-family: 'Cascadia Code','Consolas',monospace;
-  font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#cli-win .cl-v { flex: 1 1 auto; min-width: 0; color: var(--fg-soft); font-family: var(--mono-font-family, 'Cascadia Code','Consolas',monospace);
+  font-size: calc(var(--mono-font-size, 12px) - 0.5px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #cli-win .cl-ver.sel .cl-v { color: var(--fg); }
-#cli-win .cl-d { color: var(--fg-faint); font-size: 10.5px; white-space: nowrap; flex-shrink: 0; }
+#cli-win .cl-d { color: var(--fg-faint); font-size: calc(var(--view-font-size, 13px) - 2.5px); white-space: nowrap; flex-shrink: 0; }
 #cli-win .cl-hits { color: var(--fg); background: var(--find-match-bg); border-radius: 8px; padding: 0 6px;
-  font-size: 10.5px; flex-shrink: 0; }
-#cli-win .cl-none { padding: 10px 12px; font-size: 12px; }
+  font-size: calc(var(--view-font-size, 13px) - 2.5px); flex-shrink: 0; }
+#cli-win .cl-none { padding: 10px 12px; font-size: calc(var(--view-font-size, 13px) - 1px); }
 /* The notes. Relative so that a section's offsetTop is measured from here (the chips). */
 #cli-win .cl-entry { position: relative; flex: 1 1 auto; min-width: 0; overflow-y: auto; padding: 14px 18px 12px; }
 #cli-win .cl-rail::-webkit-scrollbar, #cli-win .cl-entry::-webkit-scrollbar { width: 9px; height: 9px; }
 #cli-win .cl-rail::-webkit-scrollbar-thumb, #cli-win .cl-entry::-webkit-scrollbar-thumb { background: var(--scrollbar); border-radius: 5px; }
 #cli-win .cl-name { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-#cli-win .cl-vname { color: var(--fg); font-size: 20px; font-weight: 600; letter-spacing: -.01em; }
-#cli-win .cl-tag { font-size: 10.5px; font-weight: 600; padding: 1px 7px; border-radius: 9px; border: 1px solid; }
+#cli-win .cl-vname { color: var(--fg); font-size: calc(var(--view-font-size, 13px) + 7px); font-weight: 600; letter-spacing: -.01em; }
+#cli-win .cl-tag { font-size: calc(var(--view-font-size, 13px) - 2.5px); font-weight: 600; padding: 1px 7px; border-radius: 9px; border: 1px solid; }
 #cli-win .cl-tag.installed { color: var(--green); border-color: var(--green); background: var(--green-bg); }
 #cli-win .cl-tag.latest { color: var(--accent); border-color: var(--accent-dim); }
-#cli-win .cl-when { color: var(--fg-dim); font-size: 12px; margin-top: 2px; }
+#cli-win .cl-when { color: var(--fg-dim); font-size: calc(var(--view-font-size, 13px) - 1px); margin-top: 2px; }
 #cli-win .cl-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 4px; }
 #cli-win .cl-chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px 2px 7px; border-radius: 10px;
-  border: 1px solid var(--border); background: var(--bg-chip); color: var(--fg-soft); font-size: 11.5px; cursor: pointer; }
+  border: 1px solid var(--border); background: var(--bg-chip); color: var(--fg-soft); font-size: calc(var(--view-font-size, 13px) - 1.5px); cursor: pointer; }
 #cli-win .cl-chip:hover { border-color: var(--chip-border-hover); color: var(--fg); }
 #cli-win .cl-chip b { color: var(--k); font-weight: 700; }
 #cli-win .cl-sec { margin-top: 14px; padding-left: 10px; border-left: 2px solid var(--k); }
-#cli-win .cl-sec-h { color: var(--k); font-size: 10.5px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase;
+#cli-win .cl-sec-h { color: var(--k); font-size: calc(var(--view-font-size, 13px) - 2.5px); font-weight: 700; letter-spacing: .05em; text-transform: uppercase;
   margin-bottom: 2px; }
-#cli-win .cl-md { color: var(--fg); font-size: 12.5px; line-height: 1.5; word-break: break-word; }
+#cli-win .cl-md { color: var(--fg); font-size: calc(var(--view-font-size, 13px) - 0.5px); line-height: 1.5; word-break: break-word; }
 #cli-win .cl-md ul { margin: 4px 0; padding-left: 18px; }
 #cli-win .cl-md li { margin: 3px 0; transition: opacity .1s; }
 #cli-win .cl-md li.cl-dim { opacity: .38; }
@@ -278,7 +278,7 @@
 #cli-win .cl-nav { display: flex; justify-content: space-between; gap: 8px; margin-top: 18px; padding-top: 10px;
   border-top: 1px solid var(--border-soft); }
 #cli-win .cl-step { background: transparent; border: 1px solid var(--border); border-radius: 6px; padding: 4px 10px;
-  color: var(--fg-dim); font-size: 11.5px; font-family: 'Cascadia Code','Consolas',monospace; cursor: pointer; }
+  color: var(--fg-dim); font-size: calc(var(--mono-font-size, 12px) - 0.5px); font-family: var(--mono-font-family, 'Cascadia Code','Consolas',monospace); cursor: pointer; }
 #cli-win .cl-step:hover { background: var(--bg-hover); color: var(--fg); }
 /* A narrow view: the rail becomes a strip of versions over the notes. */
 @media (max-width: 600px) {
@@ -296,5 +296,5 @@
 
 /* A word after a menu row's label: "New" on Changelog until it has been read, and on Check for
    updates while a newer version is out. */
-#actions-menu .item .cm-badge { margin-left: 7px; padding: 0 6px; border-radius: 8px; font-size: 10px; font-weight: 600;
+#actions-menu .item .cm-badge { margin-left: 7px; padding: 0 6px; border-radius: 8px; font-size: calc(var(--view-font-size, 13px) - 3px); font-weight: 600;
   line-height: 15px; display: inline-block; vertical-align: 1px; color: var(--on-accent); background: var(--accent); }

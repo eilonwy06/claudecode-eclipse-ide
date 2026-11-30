@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.function.Predicate;
 
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 
 /**
  * What the Claude Terminal adds to the {@code claude} command line, and to the settings file
@@ -118,6 +119,17 @@ final class TerminalLaunchArgs {
      */
     static void applyThinking(JsonObject settings, boolean thinkingByDefault) {
         if (!thinkingByDefault) settings.addProperty("alwaysThinkingEnabled", false);
+    }
+
+    /**
+     * The hook the native core wants a session to have, in the same settings file. It adds
+     * to the user's own hooks: the CLI runs both (verified on 2.1.332).
+     *
+     * @param hooksJson the {@code hooks} setting as JSON; empty or null for none
+     */
+    static void applyHooks(JsonObject settings, String hooksJson) {
+        if (hooksJson == null || hooksJson.isBlank()) return;
+        settings.add("hooks", JsonParser.parseString(hooksJson));
     }
 
     /** The {@code --mcp-config} file's contents: the plug-in's server on {@code port}. */

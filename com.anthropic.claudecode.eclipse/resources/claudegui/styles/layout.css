@@ -1,8 +1,8 @@
 /* layout.css — Page shell (zoom-root), top toolbar + tab strip, conversation header, composer. */
 
 html, body { height: 100%; background: var(--bg); color: var(--fg);
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; font-size: 13px; overflow: hidden; }
-.mono { font-family: 'Cascadia Code', 'Consolas', 'Fira Code', monospace; }
+  font-family: var(--view-font-family, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif); font-size: var(--view-font-size, 13px); overflow: hidden; }
+.mono { font-family: var(--mono-font-family, 'Cascadia Code', 'Consolas', 'Fira Code', monospace); }
 /* The narrowest the view lays itself out for: the composer's last stage fits at 150px
    whatever the bar holds. Its widest row there is add, commands, context ring, file chip,
    mode and send — 104px; with the agents dot as well the send button has stacked under
@@ -49,7 +49,7 @@ body { min-width: 150px; }
    visible edge to read as separate tabs rather than one undifferentiated bar. */
 .tab { display: flex; align-items: center; gap: 7px; padding: 0 10px; height: 100%; cursor: pointer;
   background: var(--tab-bg); border-right: 1px solid var(--border); border-top: 2px solid transparent;
-  font-size: 12.5px; color: var(--fg-dim); max-width: 200px; flex-shrink: 0; }
+  font-size: calc(var(--view-font-size, 13px) - 0.5px); color: var(--fg-dim); max-width: 200px; flex-shrink: 0; }
 .tab.active { background: var(--tab-bg-active); border-top-color: var(--accent); color: var(--fg); }
 /* Unchanged from the original --bg-soft behavior (--tab-hover-preview equals
    --tab-bg-active in dark, same as before this token split) — hovering previews
@@ -105,7 +105,7 @@ body { min-width: 150px; }
 .tab.editing { max-width: 340px; }
 .tab .title-input { width: 100%; height: 20px; box-sizing: border-box;
   background: var(--bg-code); border: 1px solid var(--accent); border-radius: 4px;
-  padding: 0 4px; color: var(--fg); font-size: 12.5px; font-weight: inherit; outline: none; }
+  padding: 0 4px; color: var(--fg); font-size: calc(var(--view-font-size, 13px) - 0.5px); font-weight: inherit; outline: none; }
 .pane > .turn:first-child { margin-top: 0; }
 #toolbar .spacer { flex: 1; }
 /* padding-left: what keeps the buttons off the last tab once the tabs fill the strip and
@@ -139,7 +139,7 @@ body { min-width: 150px; }
    accent-coloured text; inactive roots stay at the normal foreground. */
 .stab { display: flex; align-items: center; gap: 7px; padding: 0 10px; height: 100%; cursor: pointer;
   background: transparent; border-right: 1px solid var(--border-soft); border-top: 2px solid transparent;
-  font-size: 12.5px; color: var(--fg); max-width: 200px; flex-shrink: 0; }
+  font-size: calc(var(--view-font-size, 13px) - 0.5px); color: var(--fg); max-width: 200px; flex-shrink: 0; }
 .stab:hover { background: var(--tab-hover-preview); }
 /* After :hover, and repeated for the hovered case — equal specificity means source
    order decides, and the active root must stay accent-coloured under the cursor. */
@@ -165,7 +165,7 @@ body { min-width: 150px; }
    10px the tab labels use so the three rows read as one column. */
 #cwd-row { display: none; align-items: center; gap: 6px; height: 22px; flex-shrink: 0;
   padding: 0 10px; background: var(--tab-bg); border-bottom: 1px solid var(--border-soft);
-  font-size: 11px; color: var(--fg-dim); }
+  font-size: calc(var(--view-font-size, 13px) - 2px); color: var(--fg-dim); }
 #cwd-row .ci { display: inline-flex; flex-shrink: 0; color: var(--accent); }
 #cwd-row .ct { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 
@@ -175,7 +175,7 @@ body { min-width: 150px; }
    the binary won't run. Reuses the usage-warning palette. */
 #update-banner { display: none; align-items: center; gap: 8px; flex-shrink: 0; flex-wrap: wrap;
   container-type: inline-size;
-  padding: 7px 12px; font-size: 12px; color: var(--warn-fg);
+  padding: 7px 12px; font-size: calc(var(--view-font-size, 13px) - 1px); color: var(--warn-fg);
   background: var(--warn-bg); border-bottom: 1px solid var(--warn-border); }
 #update-banner.show { display: flex; }
 #update-banner .ub-ic { display: inline-flex; flex-shrink: 0; }
@@ -213,7 +213,7 @@ body { min-width: 150px; }
 /* usage warning banner (shown above the input near a usage limit) */
 #usage-warn { display: none; align-items: center; gap: 4px; margin-bottom: 8px; padding: 7px 11px;
   flex-wrap: wrap; container-type: inline-size;
-  border: 1px solid var(--warn-border); background: var(--warn-bg); border-radius: 8px; color: var(--warn-fg); font-size: 12px; }
+  border: 1px solid var(--warn-border); background: var(--warn-bg); border-radius: 8px; color: var(--warn-fg); font-size: calc(var(--view-font-size, 13px) - 1px); }
 #usage-warn.show { display: flex; }
 #usage-warn .uw-txt { flex: 1; min-width: 0; }
 #usage-warn a { color: var(--link); text-decoration: none; white-space: nowrap; }
@@ -232,7 +232,7 @@ body { min-width: 150px; }
    8px (the extension's banner geometry). Tinted from --link, or --red for an error. */
 #browser-banner { display: flex; justify-content: space-between; align-items: center; gap: 12px;
   margin-bottom: -8px; padding: 6px 6px 14px 14px; border: 1px solid; border-bottom: none;
-  border-radius: 8px 8px 0 0; font-size: 11.5px; font-weight: 600; line-height: 1.4;
+  border-radius: 8px 8px 0 0; font-size: calc(var(--view-font-size, 13px) - 1.5px); font-weight: 600; line-height: 1.4;
   -webkit-user-select: none; user-select: none; cursor: default;
   color: color-mix(in srgb, var(--fg), var(--link) 50%);
   border-color: color-mix(in srgb, var(--fg), var(--link) 50%);
@@ -251,7 +251,7 @@ body { min-width: 150px; }
 /* Plain text row, deliberately NOT boxed like #usage-warn/#browser-banner above — just
    an icon + sentence + dismiss, sitting directly above the composer. */
 #terminal-tip { display: flex; align-items: center; justify-content: center; gap: 6px; margin-bottom: 8px;
-  font-size: 12px; color: var(--fg-dim); }
+  font-size: calc(var(--view-font-size, 13px) - 1px); color: var(--fg-dim); }
 #terminal-tip[hidden] { display: none; }
 #terminal-tip .tt-ic { flex-shrink: 0; display: inline-flex; color: var(--fg-faint); }
 #terminal-tip .tt-x { flex-shrink: 0; cursor: pointer; color: var(--fg-faint); }
@@ -278,7 +278,7 @@ body { min-width: 150px; }
 #input-side #send { margin-left: 0; }
 .input-row.send-up #input { min-height: 53px; }
 #input { flex: 1; background: transparent; border: none; outline: none; resize: none; color: var(--fg);
-  font-family: inherit; font-size: 13px; line-height: 1.5; max-height: 160px; min-height: 22px; }
+  font-family: inherit; font-size: var(--view-font-size, 13px); line-height: 1.5; max-height: 160px; min-height: 22px; }
 #input::placeholder { color: var(--fg-faint); }
 
 /* ---- dictation ----------------------------------------------------------
@@ -363,12 +363,12 @@ body { min-width: 150px; }
 /* Prompt-cache window (composer bar): the clock, and the minutes left while the cache holds the
    conversation; the clock alone, in the accent colour, once it has run out. No button around it. */
 .cache-ind { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 4px; flex-shrink: 0;
-  font-size: 12px; color: var(--fg-dim); cursor: default; }
+  font-size: calc(var(--view-font-size, 13px) - 1px); color: var(--fg-dim); cursor: default; }
 .cache-ind svg { display: block; flex-shrink: 0; }
 .cache-ind .cache-left:empty { display: none; }
 .cache-ind.cold { color: var(--accent); }
 .file-chip { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 8px;
-  font-size: 12px; color: var(--fg-dim); border-radius: 6px; cursor: default; max-width: 220px; }
+  font-size: calc(var(--view-font-size, 13px) - 1px); color: var(--fg-dim); border-radius: 6px; cursor: default; max-width: 220px; }
 .file-chip svg { opacity: .8; flex-shrink: 0; }
 .file-chip #ctx-label { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 /* The chip itself is a label; its X is the one thing on it to click. The X's 18px box
@@ -387,7 +387,7 @@ body { min-width: 150px; }
 #ctx-chip.icon-only:hover .ctx-x { display: inline-flex; }
 #ctx-chip.icon-only:hover #ctx-ic { display: none; }
 .modes-btn { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 8px;
-  border-radius: 6px; color: var(--fg-soft); cursor: pointer; font-size: 12px; }
+  border-radius: 6px; color: var(--fg-soft); cursor: pointer; font-size: calc(var(--view-font-size, 13px) - 1px); }
 .modes-btn:hover { background: var(--bg-hover); }
 /* Agents entry point (composer toolbar, replacing the deprecated /agents slash command)
    — a status pill like the reference VSCode toolbar's "● 12 agents", not a bare icon:
@@ -395,7 +395,7 @@ body { min-width: 150px; }
    dot + live count, hidden entirely until this conversation has at least one agent
    (agents.js's updateAgentsBtn) — never shown empty. */
 .agents-pill { display: inline-flex; align-items: center; gap: 5px; height: 20px; padding: 0 9px;
-  border-radius: 999px; background: var(--bg-chip); color: var(--fg-soft); cursor: pointer; font-size: 11px;
+  border-radius: 999px; background: var(--bg-chip); color: var(--fg-soft); cursor: pointer; font-size: calc(var(--view-font-size, 13px) - 2px);
   white-space: nowrap; flex-shrink: 0; }   /* one line or none: a wrapped count hides the overflow fitComposerBar measures */
 .agents-pill:hover { background: var(--bg-hover); color: var(--fg); }
 /* The dot is the Agent map's own status colours (tokens.css), by the state agents.js sets on it:

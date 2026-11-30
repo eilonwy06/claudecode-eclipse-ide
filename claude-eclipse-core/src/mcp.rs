@@ -426,6 +426,9 @@ async fn handle_tools_call(
         .cloned()
         .unwrap_or_else(|| json!({}));
     let args_json = tool_args.to_string();
+    let in_bypass = state
+        .confirmed_calls
+        .take(&tool_name, &params["_meta"], std::time::Instant::now());
 
     // Snapshot callback ref under lock (don't hold lock across await).
     // Arc::clone increments refcounts only — no JVM interaction needed.
@@ -442,7 +445,7 @@ async fn handle_tools_call(
 
     // Execute on a blocking thread so JNI doesn't stall the async executor.
     let result_json = tokio::task::spawn_blocking(move || {
-        call_java_tool(&java_vm, &callback, &tool_name, &args_json)
+        call_java(&java_vm, &callback, java_method(in_bypass), &tool_name, &args_json)
     })
     .await
     .unwrap_or_else(|e| tool_error(&format!("spawn_blocking panic: {}", e)));
@@ -457,11 +460,34 @@ async fn handle_tools_call(
     send_result(&sender, &id, result_value);
 }
 
+/// The callback's method for a tool call, which is how Java learns that the call was
+/// confirmed as made in bypass permissions mode (see `crate::bypass_guard`). Not through
+/// the arguments: Claude writes those, and a library older than this passes them on as they
+/// are. Such a library never calls the second method, so there the tool stays refused.
+fn java_method(in_bypass: bool) -> &'static str {
+    if in_bypass {
+        "executeEclipseToolInBypassMode"
+    } else {
+        "executeEclipseTool"
+    }
+}
+
 /// Attaches the current thread to the JVM, calls `callback.executeEclipseTool(name, argsJson)`,
 /// and returns the JSON string result.
 pub fn call_java_tool(
     java_vm: &jni::JavaVM,
     callback: &jni::objects::GlobalRef,
+    tool_name: &str,
+    args_json: &str,
+) -> String {
+    call_java(java_vm, callback, java_method(false), tool_name, args_json)
+}
+
+/// [`call_java_tool`] through the callback's `method`, one of [`java_method`]'s.
+fn call_java(
+    java_vm: &jni::JavaVM,
+    callback: &jni::objects::GlobalRef,
+    method: &str,
     tool_name: &str,
     args_json: &str,
 ) -> String {
@@ -484,7 +510,7 @@ pub fn call_java_tool(
 
     let call_result = env.call_method(
         callback,
-        "executeEclipseTool",
+        method,
         "(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;",
         &[JValue::Object(&tn_obj), JValue::Object(&aj_obj)],
     );
@@ -578,6 +604,7 @@ mod tests {
             last_selection: Mutex::new(last_selection.map(str::to_string)),
             last_selection_from_zero: Mutex::new(from_zero.map(str::to_string)),
             sessions_counting_from_zero: Mutex::new(HashSet::new()),
+            confirmed_calls: Default::default(),
         })
     }
 
@@ -731,6 +758,48 @@ mod tests {
         let reply = json_of(&out[0]);
         assert_eq!(reply["error"]["code"], -32603);
         assert_eq!(reply["error"]["message"], "No tool callback registered");
+    }
+
+    #[tokio::test]
+    async fn only_the_call_it_was_made_for_uses_a_confirmation_up() {
+        let state = state(None);
+        let confirm = |id: &str| {
+            let report = json!({
+                "hook_event_name": "PreToolUse", "tool_name": "mcp__eclipse__eclipseTerminal",
+                "tool_use_id": id, "permission_mode": "bypassPermissions",
+            });
+            state.confirmed_calls.before_tool(&report, std::time::Instant::now());
+        };
+        let still_there = |id: &str| {
+            let meta = json!({ "claudecode/toolUseId": id });
+            state.confirmed_calls.take(crate::bypass_guard::TOOL, &meta, std::time::Instant::now())
+        };
+        let call = |name: &str, params: Value| {
+            let mut all = params;
+            all["name"] = json!(name);
+            json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": all }).to_string()
+        };
+
+        confirm("toolu_1");
+        let meta = json!({ "_meta": { "claudecode/toolUseId": "toolu_1" }, "arguments": {} });
+        replies(Arc::clone(&state), &call("openFile", meta.clone())).await;
+        assert!(still_there("toolu_1"), "another tool's call left it alone");
+
+        confirm("toolu_1");
+        // Claude writes the arguments, so an id in them says nothing.
+        let in_arguments = json!({ "arguments": { "_meta": { "claudecode/toolUseId": "toolu_1" } } });
+        replies(Arc::clone(&state), &call("eclipseTerminal", in_arguments)).await;
+        assert!(still_there("toolu_1"), "an id in the arguments is not the call's");
+
+        confirm("toolu_1");
+        replies(Arc::clone(&state), &call("eclipseTerminal", meta)).await;
+        assert!(!still_there("toolu_1"), "its own call used it up");
+    }
+
+    #[test]
+    fn java_is_told_by_the_method_that_is_called() {
+        assert_eq!(java_method(false), "executeEclipseTool");
+        assert_eq!(java_method(true), "executeEclipseToolInBypassMode");
     }
 
     #[test]

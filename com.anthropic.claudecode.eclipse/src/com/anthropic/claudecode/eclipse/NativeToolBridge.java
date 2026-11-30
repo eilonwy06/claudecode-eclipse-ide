@@ -1,5 +1,6 @@
 package com.anthropic.claudecode.eclipse;
 
+import com.anthropic.claudecode.eclipse.mcp.BypassModeTool;
 import com.anthropic.claudecode.eclipse.mcp.McpTool;
 import com.anthropic.claudecode.eclipse.mcp.McpToolRegistry;
 import com.anthropic.claudecode.eclipse.mcp.McpToolResult;
@@ -46,7 +47,16 @@ public class NativeToolBridge implements NativeCore.ToolCallback {
                     .toJson().toString();
         }
 
+        return execute(toolRegistry.getTool(toolName), toolName, argsJson);
+    }
+
+    @Override
+    public String executeEclipseToolInBypassMode(String toolName, String argsJson) {
         McpTool tool = toolRegistry.getTool(toolName);
+        return execute(tool instanceof BypassModeTool guarded ? guarded.inBypassMode() : tool, toolName, argsJson);
+    }
+
+    private static String execute(McpTool tool, String toolName, String argsJson) {
         if (tool == null) {
             return McpToolResult.error("Unknown tool: " + toolName).toJson().toString();
         }

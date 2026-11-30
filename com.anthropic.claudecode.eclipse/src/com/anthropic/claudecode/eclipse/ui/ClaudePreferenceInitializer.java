@@ -23,6 +23,8 @@ public class ClaudePreferenceInitializer extends AbstractPreferenceInitializer {
         store.setDefault(Constants.PREF_DEBUG_MODE, false);
         store.setDefault(Constants.PREF_REMOTE_CONTROL_STARTUP, false);
         store.setDefault(Constants.PREF_LIVE_AUTO_MODE, false);
+        store.setDefault(Constants.PREF_ECLIPSE_TERMINAL, false);
+        store.setDefault(Constants.PREF_ECLIPSE_TERMINAL_WARNING_HIDDEN, false);
         store.setDefault(Constants.PREF_INITIAL_PERMISSION_MODE, InitialPermissionMode.UNSET);
         store.setDefault(Constants.PREF_ARCHIVE_INACTIVE_SESSIONS, 14);
         store.setDefault(Constants.PREF_ARCHIVE_NOTICE_SHOWN, false);

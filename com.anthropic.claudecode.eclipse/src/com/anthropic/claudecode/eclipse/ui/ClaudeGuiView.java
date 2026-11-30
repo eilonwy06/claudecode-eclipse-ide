@@ -313,6 +313,7 @@ public class ClaudeGuiView extends ViewPart implements IShowInTarget {
     private org.eclipse.ui.contexts.IContextActivation dictationKeyActivation;
     // Re-pushes light/dark to the webview when the Eclipse workbench theme changes.
     private org.eclipse.jface.util.IPropertyChangeListener themeChangeListener;
+    private org.eclipse.jface.util.IPropertyChangeListener fontChangeListener;
     // Re-pushes the right-click menu's key hints when the user's bindings change.
     private org.eclipse.jface.bindings.IBindingManagerListener bindingChangeListener;
     @SuppressWarnings("unused") private SimpleFunction statusSelectionFn;
@@ -2003,10 +2004,12 @@ public class ClaudeGuiView extends ViewPart implements IShowInTarget {
         pageLoaded = true;
         lastEditKeyHintsJson = null;
         lastCancelHint = null;
+        lastFontsCall = null;
         // WebView2 init is async — retry here where the webview provably exists.
         disableDevTools();
         disableZoom();
         pushTheme();             // apply the current Eclipse light/dark theme
+        pushFonts();             // …and the Claude Code View fonts
         pushCancelHint(this);    // …and the current dismiss key, before any card exists
         hookBindingChanges();    // keep it live if the user switches scheme later
         pushAvailableModels();   // in case the model list arrived before the page loaded
@@ -2358,6 +2361,92 @@ public class ClaudeGuiView extends ViewPart implements IShowInTarget {
                 + (use != null ? ",'" + use[0] + "','" + use[1] + "'" : "")
                 + ")";
         browser.execute(call);
+    }
+
+    /** The Claude Code View Font and Claude Code View Monospace Font (plugin.xml, General >
+     *  Appearance > Colors and Fonts). */
+    private static final String VIEW_FONT_ID = "com.anthropic.claudecode.eclipse.font.view";
+    private static final String VIEW_MONO_FONT_ID = "com.anthropic.claudecode.eclipse.font.viewMonospace";
+
+    /**
+     * Hands the page the two view fonts as they are now, each with the default plugin.xml
+     * declares for this windowing system, as {@code window.onFonts(view, mono)}. The page
+     * (stream.js) works out the sizes: a font at its default sets nothing there, so the view
+     * stays exactly as its stylesheets draw it.
+     */
+    private void pushFonts() {
+        if (browser == null || browser.isDisposed() || !pageLoaded) return;
+        String view = fontPayload(VIEW_FONT_ID);
+        String mono = fontPayload(VIEW_MONO_FONT_ID);
+        String call = "window.onFonts && window.onFonts(" + view + "," + mono + ")";
+        if (call.equals(lastFontsCall)) return;   // setFocus() asks on every activation
+        lastFontsCall = call;
+        ClaudeCodeView.debug("[FONT] view font: " + view + " | monospace font: " + mono);
+        browser.execute(call);
+    }
+
+    /** The last {@link #pushFonts()} call sent, so activation doesn't resend the same one;
+     *  cleared when the page loads, which starts from the stylesheets' defaults again. */
+    private String lastFontsCall;
+
+    /** {@code {"name","height","defName","defHeight"}} for one font definition, or
+     *  {@code null} when either the font or its declared default can't be read. */
+    private static String fontPayload(String id) {
+        org.eclipse.swt.graphics.FontData now = themeFontData(id);
+        org.eclipse.swt.graphics.FontData def = declaredDefaultFont(id);
+        if (now == null || def == null) return "null";
+        JsonObject o = new JsonObject();
+        o.addProperty("name", now.getName());
+        o.addProperty("height", now.getHeight());
+        o.addProperty("defName", def.getName());
+        o.addProperty("defHeight", def.getHeight());
+        return o.toString();
+    }
+
+    /** The font the user has for {@code id}, from the current theme's registry first, as
+     *  ClaudeCliView reads the Claude Terminal Font. */
+    private static org.eclipse.swt.graphics.FontData themeFontData(String id) {
+        try {
+            org.eclipse.jface.resource.FontRegistry themeReg = org.eclipse.ui.PlatformUI.getWorkbench()
+                    .getThemeManager().getCurrentTheme().getFontRegistry();
+            if (themeReg.hasValueFor(id)) {
+                org.eclipse.swt.graphics.FontData[] fd = themeReg.getFontData(id);
+                if (fd != null && fd.length > 0) return fd[0];
+            }
+        } catch (Exception ignore) {
+            // Workbench or theme unavailable: fall through to JFace's registry.
+        }
+        org.eclipse.jface.resource.FontRegistry reg = org.eclipse.jface.resource.JFaceResources.getFontRegistry();
+        if (reg.hasValueFor(id)) {
+            org.eclipse.swt.graphics.FontData[] fd = reg.getFontData(id);
+            if (fd != null && fd.length > 0) return fd[0];
+        }
+        return null;
+    }
+
+    /** The default plugin.xml gives {@code id}: the {@code fontValue} for this windowing
+     *  system when there is one, else the definition's own {@code value}. */
+    private static org.eclipse.swt.graphics.FontData declaredDefaultFont(String id) {
+        try {
+            for (org.eclipse.core.runtime.IConfigurationElement el : org.eclipse.core.runtime.Platform
+                    .getExtensionRegistry().getConfigurationElementsFor("org.eclipse.ui.themes")) {
+                if (!"fontDefinition".equals(el.getName()) || !id.equals(el.getAttribute("id"))) continue;
+                String value = el.getAttribute("value");
+                String ws = org.eclipse.core.runtime.Platform.getWS();
+                String os = org.eclipse.core.runtime.Platform.getOS();
+                for (org.eclipse.core.runtime.IConfigurationElement fv : el.getChildren("fontValue")) {
+                    String fvWs = fv.getAttribute("ws"), fvOs = fv.getAttribute("os");
+                    if ((fvWs == null || fvWs.equals(ws)) && (fvOs == null || fvOs.equals(os))) {
+                        value = fv.getAttribute("value");
+                        break;
+                    }
+                }
+                return value == null ? null : org.eclipse.jface.resource.StringConverter.asFontData(value);
+            }
+        } catch (Exception e) {
+            ClaudeCodeView.debug("[FONT] could not read the default of " + id + ": " + e);
+        }
+        return null;
     }
 
     /** Last successfully sampled {@code {inactiveHex, activeHex}} from {@link
@@ -2854,6 +2943,15 @@ public class ClaudeGuiView extends ViewPart implements IShowInTarget {
             if (browser != null && !browser.isDisposed()) pushTheme();
         });
         org.eclipse.jface.resource.JFaceResources.getColorRegistry().addListener(themeChangeListener);
+        // A change to either view font in Colors and Fonts applies at once, as the Claude
+        // Terminal Font does (ClaudeCliView listens on the same registry).
+        fontChangeListener = event -> {
+            if (!VIEW_FONT_ID.equals(event.getProperty()) && !VIEW_MONO_FONT_ID.equals(event.getProperty())) return;
+            Display.getDefault().asyncExec(() -> {
+                if (browser != null && !browser.isDisposed()) pushFonts();
+            });
+        };
+        org.eclipse.jface.resource.JFaceResources.getFontRegistry().addListener(fontChangeListener);
     }
 
     /**
@@ -4782,6 +4880,7 @@ public class ClaudeGuiView extends ViewPart implements IShowInTarget {
         // until it's refocused, and the IThemeManager event doesn't reliably fire for the
         // General > Appearance (E4 CSS) theme, so this is the reliable path to apply a switch.
         pushTheme();
+        pushFonts();   // a theme switch can bring other fonts with it, for the same reason
         // Same idea for the key-binding scheme: cheap to re-read, and it means a scheme
         // change shows up in the right-click menu's hints on the next activation.
         pushEditKeyHints();
@@ -5621,6 +5720,13 @@ public class ClaudeGuiView extends ViewPart implements IShowInTarget {
                         .removeListener(themeChangeListener);
             } catch (Throwable ignored) {}
             themeChangeListener = null;
+        }
+        if (fontChangeListener != null) {
+            try {
+                org.eclipse.jface.resource.JFaceResources.getFontRegistry()
+                        .removeListener(fontChangeListener);
+            } catch (Throwable ignored) {}
+            fontChangeListener = null;
         }
         if (bindingChangeListener != null) {
             try {

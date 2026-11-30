@@ -5,6 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 import com.anthropic.claudecode.eclipse.editor.UiHelper;
@@ -440,6 +441,11 @@ class ClaudeTerminalModule implements ClaudeCodeEclipseTool.Module {
         out.add("tab", json(tab));
         out.add("tabs", json(tabs));
         return McpToolResult.success(out);
+    }
+
+    /** The names of the keys {@link #keyOf} knows. */
+    static Set<String> keyNames() {
+        return KEYS.keySet();
     }
 
     /** What a terminal sends for a key 'sendKeys' was given, or null when it is not one. */

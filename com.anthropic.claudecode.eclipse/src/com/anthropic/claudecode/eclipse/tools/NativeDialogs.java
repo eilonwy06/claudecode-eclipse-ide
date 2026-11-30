@@ -135,13 +135,17 @@ final class NativeDialogs {
 
     /**
      * Marks the dialogs that ask about trust as the user's to answer, as {@link Dialogs} does
-     * for this Eclipse's own. Of another process only the title and text are known.
+     * for this Eclipse's own, and the warning about Eclipse Terminal control. Of another
+     * process only the title and text are known, not the mark that warning carries there.
      */
     static void markForUserOnly(JsonArray dialogs) {
         for (JsonElement element : dialogs) {
             JsonObject dialog = element.getAsJsonObject();
             String text = dialog.has("text") ? dialog.get("text").getAsString() : null;
-            if (Dialogs.asksAboutTrust(title(dialog), text, null)) dialog.addProperty("forUserOnly", true);
+            if (EclipseTerminalTool.WARNING_TITLE.equals(title(dialog))
+                    || Dialogs.asksAboutTrust(title(dialog), text, null)) {
+                dialog.addProperty("forUserOnly", true);
+            }
         }
     }
 

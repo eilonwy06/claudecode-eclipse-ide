@@ -92,7 +92,6 @@ import org.eclipse.terminal.control.TerminalTitleRequestor;
 import org.eclipse.terminal.internal.emulator.VT100TerminalControl;
 import org.eclipse.terminal.internal.preferences.ITerminalConstants;
 import org.eclipse.terminal.internal.textcanvas.GridCanvas;
-import org.eclipse.terminal.model.ITerminalTextDataReadOnly;
 import org.eclipse.terminal.model.TerminalColor;
 
 import com.anthropic.claudecode.eclipse.Activator;
@@ -1093,11 +1092,38 @@ public class ClaudeCliView extends ViewPart implements IShowInTarget {
                     ? resolveExecutableWindows(claudeCmd, pathFrom(shellEnv))
                     : resolveExecutable(claudeCmd, pathFrom(shellEnv));
             CliFlagSupport.knownTo(claudeCmd, TerminalLaunchArgs.PROBED);
+            // Any port: only what it reads from the CLI's program is wanted here.
+            eclipseTerminalHooks(claudeCmd, 1);
         } catch (Throwable t) {
             ClaudeCodeView.debug("[terminal-launch] could not check the CLI's flags ahead of time: " + t);
         } finally {
             // Done even when it failed: the launch then asks for itself, as it would have.
             launchChecksDone = true;
+        }
+    }
+
+    /**
+     * Works out again what the installed CLI knows, off the UI thread, once bypass
+     * permissions mode is allowed, which adds to what is asked (the eclipseTerminal hook).
+     * A session launched meanwhile waits for it.
+     */
+    static void recheckLaunch() {
+        launchChecksDone = false;
+        warmLaunchChecks();
+    }
+
+    /**
+     * The hook that reports a session's permission mode before each eclipseTerminal call,
+     * as the JSON of the {@code hooks} setting; empty for none.
+     */
+    private static String eclipseTerminalHooks(String claudeCmd, int port) {
+        try {
+            String hooks = NativeCore.eclipseTerminalHooks(claudeCmd, port);
+            boolean added = hooks != null && !hooks.isEmpty();
+            ClaudeCodeView.debug("[terminal-launch] eclipseTerminal hook " + (added ? "added" : "not added"));
+            return added ? hooks : "";
+        } catch (LinkageError olderCore) {
+            return "";   // A library from before it; the tool then refuses this session.
         }
     }
 
@@ -1362,36 +1388,10 @@ public class ClaudeCliView extends ViewPart implements IShowInTarget {
             return type(entries);
         }
 
-        /**
-         * The last {@code lines} lines the terminal holds, scrollback included, as text; the
-         * blank lines below the last one with anything on it are left off. Null when it
-         * cannot be read: the control keeps what it shows to itself (no API reaches it), so
-         * it is taken from the control's own field, which another version may not have.
-         */
+        /** The last {@code lines} lines the terminal holds, as {@link TerminalScreen} reads
+         *  them. Null when they cannot be read. */
         String screen(int lines) {
-            if (disposed || termControl == null || termControl.isDisposed()) return null;
-            try {
-                java.lang.reflect.Field model = VT100TerminalControl.class.getDeclaredField("fTerminalModel");
-                model.setAccessible(true);
-                if (!(model.get(termControl) instanceof ITerminalTextDataReadOnly text)) return null;
-                int last = text.getHeight() - 1;
-                while (last >= 0 && lineOf(text, last).isEmpty()) last--;
-                StringBuilder out = new StringBuilder();
-                for (int i = Math.max(0, last - lines + 1); i <= last; i++) {
-                    out.append(lineOf(text, i)).append('\n');
-                }
-                return out.toString();
-            } catch (ReflectiveOperationException | RuntimeException e) {
-                ClaudeCodeView.debug("[claudeCodeEclipse] the terminal's text could not be read: " + e);
-                return null;
-            }
-        }
-
-        private static String lineOf(ITerminalTextDataReadOnly text, int line) {
-            char[] chars = text.getChars(line);
-            if (chars == null) return "";
-            // A cell nothing was written to holds a NUL.
-            return new String(chars).replace('\0', ' ').stripTrailing();
+            return disposed ? null : TerminalScreen.read(termControl, lines);
         }
 
         private boolean type(Typed... entries) {
@@ -1520,7 +1520,7 @@ public class ClaudeCliView extends ViewPart implements IShowInTarget {
             // Writes the shared settings file — status line when enabled, spinner verbs
             // always — and appends --settings <file> to `argTokens`, injecting the per-tab
             // CLAUDE_TAB_TOKEN into `env` only when the status line made it in.
-            configureSettingsFile(env, argTokens);
+            configureSettingsFile(env, argTokens, claudeCmd, port);
 
             String[] environment = env.toArray(new String[0]);
             String arguments = String.join(" ", argTokens);
@@ -1853,7 +1853,7 @@ public class ClaudeCliView extends ViewPart implements IShowInTarget {
          * <p>If the file itself can't be written, both lists are left alone and the terminal
          * launches with neither feature.
          */
-        private void configureSettingsFile(List<String> env, List<String> argTokens) {
+        private void configureSettingsFile(List<String> env, List<String> argTokens, String claudeCmd, int port) {
             IPreferenceStore prefs = Activator.getDefault().getPreferenceStore();
             JsonObject spinnerVerbs = SpinnerVerbs.settingsJson(prefs);
 
@@ -1863,7 +1863,7 @@ public class ClaudeCliView extends ViewPart implements IShowInTarget {
             if (refresh < 1) refresh = 1;
 
             File settingsFile = writeSharedSettings(command, refresh, spinnerVerbs,
-                    prefs.getBoolean(Constants.PREF_THINKING_DEFAULT));
+                    prefs.getBoolean(Constants.PREF_THINKING_DEFAULT), eclipseTerminalHooks(claudeCmd, port));
             if (settingsFile == null) return;
 
             // Mutate the lists only after the fallible work succeeded, so a partial
@@ -1932,8 +1932,9 @@ public class ClaudeCliView extends ViewPart implements IShowInTarget {
         /**
          * (Over)writes the single shared {@code statusline/settings.json} in the bundle state
          * location and returns it. The content depends only on {@code command},
-         * {@code refreshSeconds}, {@code spinnerVerbs} and {@code thinkingByDefault} (the
-         * "Enable Thinking by default" preference) — all install-/preference-scoped and
+         * {@code refreshSeconds}, {@code spinnerVerbs}, {@code thinkingByDefault} (the
+         * "Enable Thinking by default" preference) and {@code hooksJson} (see
+         * {@link #eclipseTerminalHooks}) — all install-/preference-/server-scoped and
          * identical across tabs (the verbs additionally fold in the user's own settings.json,
          * which is likewise per-user) — so every launch rewrites byte-identical bytes except
          * when one of those changed, which is exactly how such a change takes effect on the
@@ -1948,7 +1949,7 @@ public class ClaudeCliView extends ViewPart implements IShowInTarget {
          * {@code null} on I/O failure (caller then launches without either feature).
          */
         private File writeSharedSettings(String command, int refreshSeconds, JsonObject spinnerVerbs,
-                boolean thinkingByDefault) {
+                boolean thinkingByDefault, String hooksJson) {
             try {
                 File dir = Activator.getDefault().getStateLocation().append("statusline").toFile();
                 dir.mkdirs();
@@ -1965,6 +1966,7 @@ public class ClaudeCliView extends ViewPart implements IShowInTarget {
                 }
                 if (spinnerVerbs != null) root.add("spinnerVerbs", spinnerVerbs);
                 TerminalLaunchArgs.applyThinking(root, thinkingByDefault);
+                TerminalLaunchArgs.applyHooks(root, hooksJson);
 
                 // disableHtmlEscaping so <, >, &, =, ' survive verbatim (paths/FQN may contain them).
                 String json = new GsonBuilder().disableHtmlEscaping().create().toJson(root);

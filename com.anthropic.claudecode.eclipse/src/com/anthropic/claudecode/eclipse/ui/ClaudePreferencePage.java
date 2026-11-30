@@ -1,9 +1,12 @@
 package com.anthropic.claudecode.eclipse.ui;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 
+import org.eclipse.jface.dialogs.IDialogConstants;
 import org.eclipse.jface.dialogs.MessageDialog;
+import org.eclipse.jface.dialogs.MessageDialogWithToggle;
 import org.eclipse.jface.preference.BooleanFieldEditor;
 import org.eclipse.jface.preference.ComboFieldEditor;
 import org.eclipse.jface.preference.FieldEditor;
@@ -16,6 +19,7 @@ import org.eclipse.jface.util.PropertyChangeEvent;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.events.FocusAdapter;
 import org.eclipse.swt.events.FocusEvent;
+import org.eclipse.swt.events.SelectionListener;
 import org.eclipse.swt.layout.GridData;
 import org.eclipse.swt.widgets.Button;
 import org.eclipse.swt.widgets.Combo;
@@ -34,6 +38,7 @@ import com.anthropic.claudecode.eclipse.NativeCore;
 import com.anthropic.claudecode.eclipse.editor.SelectionTracker;
 import com.anthropic.claudecode.eclipse.editor.UiHelper;
 import com.anthropic.claudecode.eclipse.tools.EclipseDialogTool;
+import com.anthropic.claudecode.eclipse.tools.EclipseTerminalTool;
 
 public class ClaudePreferencePage extends FieldEditorPreferencePage implements IWorkbenchPreferencePage {
 
@@ -43,6 +48,10 @@ public class ClaudePreferencePage extends FieldEditorPreferencePage implements I
     private BooleanFieldEditor debugMode;
     private BooleanFieldEditor terminalOnly;
     private BooleanFieldEditor bypassAllowed;
+    /** Null in an Eclipse without the Terminal view. */
+    private BooleanFieldEditor eclipseTerminal;
+    /** Null along with {@link #eclipseTerminal}. */
+    private EclipseTerminalWarning eclipseTerminalWarning;
     private DropDownFieldEditor initialPermissionMode;
     private Label codeViewHeading;
 
@@ -272,6 +281,20 @@ public class ClaudePreferencePage extends FieldEditorPreferencePage implements I
                 "Allow bypass permissions mode. Recommended only for sandboxes with no internet access.",
                 getFieldEditorParent());
         addField(bypassAllowed);
+
+        // Offered only where there is a Terminal view to control. It ends in the warning of
+        // the box above: this reaches a shell just as that mode does. Tickable only while
+        // that box is ticked; see updateEclipseTerminalState().
+        if (EclipseTerminalTool.available()) {
+            eclipseTerminal = new BooleanFieldEditor(
+                    Constants.PREF_ECLIPSE_TERMINAL,
+                    "Allow Eclipse Terminal control. Claude can open terminals, run commands and read "
+                            + "their output, SSH included. Only works in bypass permissions mode. "
+                            + "Recommended only for sandboxes with no internet access.",
+                    getFieldEditorParent());
+            addField(eclipseTerminal);
+            warnWhenEclipseTerminalIsTicked();
+        }
 
         terminalOnly = new BooleanFieldEditor(
                 Constants.PREF_TERMINAL_ONLY,
@@ -602,6 +625,76 @@ public class ClaudePreferencePage extends FieldEditorPreferencePage implements I
         initialPermissionMode.setChoices(modeChoices(bypassAllowed.getBooleanValue()));
     }
 
+    /**
+     * Lets "Allow Eclipse Terminal control" be ticked only while "Allow bypass permissions
+     * mode" is, the mode it works in, and unticks it when that is unticked. Read from the
+     * editor rather than the store, so it follows unsaved clicks.
+     */
+    private void updateEclipseTerminalState() {
+        if (bypassAllowed == null || eclipseTerminal == null) {
+            return;
+        }
+        boolean bypass = bypassAllowed.getBooleanValue();
+        Composite parent = getFieldEditorParent();
+        // BooleanFieldEditor stores whatever the checkbox shows, so unticking the
+        // checkbox is what the page saves.
+        if (!bypass && eclipseTerminal.getDescriptionControl(parent) instanceof Button check) {
+            check.setSelection(false);
+        }
+        eclipseTerminal.setEnabled(bypass, parent);
+    }
+
+    /**
+     * Shows the warning when the user ticks "Allow Eclipse Terminal control", and unticks it
+     * again unless they allow it. Listens to the checkbox itself: only a click reaches it,
+     * and every one does. The editor's own change event misses a tick that follows
+     * {@link #updateEclipseTerminalState()} unticking the box, which the editor is not told of.
+     */
+    private void warnWhenEclipseTerminalIsTicked() {
+        eclipseTerminalWarning = new EclipseTerminalWarning(getPreferenceStore());
+        if (eclipseTerminal.getDescriptionControl(getFieldEditorParent()) instanceof Button check) {
+            check.addSelectionListener(SelectionListener.widgetSelectedAdapter(event -> {
+                if (check.getSelection() && !confirmEclipseTerminal() && !check.isDisposed()) {
+                    check.setSelection(false);
+                }
+            }));
+        }
+    }
+
+    /** Whether the user allows it: asked with the warning, unless told not to show it again. */
+    private boolean confirmEclipseTerminal() {
+        if (!eclipseTerminalWarning.isShown()) {
+            ClaudeCodeView.debug("[eclipseTerminal] warning not shown: told not to show it again");
+            return true;
+        }
+        // Ids given rather than labels alone: this dialog returns the button's id, not its
+        // index, and would number "Allow" itself. Dismissing it returns neither of these.
+        LinkedHashMap<String, Integer> buttons = new LinkedHashMap<>();
+        buttons.put("Allow", IDialogConstants.OK_ID);
+        buttons.put("Cancel", IDialogConstants.CANCEL_ID);
+        MessageDialogWithToggle dlg = new MessageDialogWithToggle(getShell(),
+                EclipseTerminalTool.WARNING_TITLE, null,
+                "WARNING: This is a dangerous operation and should only be used by advanced users.\n\n"
+                        + "Claude will be able to open terminals, run commands and read their output in "
+                        + "Eclipse's Terminal view, including in SSH sessions. Those commands can change or "
+                        + "delete files, both on this computer and on any server you're connected to. This "
+                        + "only works in bypass permissions mode.\n\n"
+                        + "Recommended only for sandboxes with no internet access.\n\n"
+                        + "Do you want to allow this?",
+                MessageDialog.WARNING, buttons, 1, "Don't show this again", false);
+        // The user's own decision: eclipseDialog lists it and never answers it.
+        dlg.create();
+        EclipseDialogTool.forUserOnly(dlg.getShell());
+        boolean allowed = dlg.open() == IDialogConstants.OK_ID;
+        boolean dontShowAgain = allowed && dlg.getToggleState();
+        if (allowed) {
+            eclipseTerminalWarning.allowed(dontShowAgain);
+        }
+        ClaudeCodeView.debug("[eclipseTerminal] warning " + (allowed ? "allowed" : "cancelled")
+                + (dontShowAgain ? ", not to be shown again" : ""));
+        return allowed;
+    }
+
     private void addCodeViewOption(FieldEditor editor) {
         codeViewOptions.add(editor);
         addField(editor);
@@ -768,6 +861,7 @@ public class ClaudePreferencePage extends FieldEditorPreferencePage implements I
         updateAllTimeoutSecondsEnabled();
         updateCodeViewOptionsEnabled();
         updateInitialPermissionModeChoices();
+        updateEclipseTerminalState();
         // Loading values into the editors fires neither IS_VALID nor VALUE, so a
         // range already persisted as inverted (from a build before this check
         // existed) would otherwise open as valid with Apply enabled.
@@ -777,10 +871,14 @@ public class ClaudePreferencePage extends FieldEditorPreferencePage implements I
     @Override
     protected void performDefaults() {
         super.performDefaults();
+        if (eclipseTerminalWarning != null) {
+            eclipseTerminalWarning.defaultsRestored();
+        }
         updateStatuslineDependentsEnabled();
         updateAllTimeoutSecondsEnabled();
         updateCodeViewOptionsEnabled();
         updateInitialPermissionModeChoices();
+        updateEclipseTerminalState();
     }
 
     @Override
@@ -806,6 +904,7 @@ public class ClaudePreferencePage extends FieldEditorPreferencePage implements I
         }
         if (event.getSource() == bypassAllowed && FieldEditor.VALUE.equals(event.getProperty())) {
             updateInitialPermissionModeChoices();
+            updateEclipseTerminalState();
         }
         if (FieldEditor.VALUE.equals(event.getProperty())) {
             for (TimeoutFieldPair pair : timeoutFields) {
@@ -915,6 +1014,7 @@ public class ClaudePreferencePage extends FieldEditorPreferencePage implements I
         // new values into the store inside that call, so reading afterwards would
         // compare a value against itself and never detect the change.
         boolean trackedBefore = store.getBoolean(Constants.PREF_TRACK_SELECTION);
+        boolean bypassBefore = store.getBoolean(Constants.PREF_LIVE_AUTO_MODE);
 
         // Asked BEFORE super.performOk() for the same reason: that call writes the
         // preference, and writing it is what closes the view (DebugModeSourceProvider).
@@ -937,6 +1037,13 @@ public class ClaudePreferencePage extends FieldEditorPreferencePage implements I
                 && store.getBoolean(Constants.PREF_DICTATION_ENABLED))) {
             store.setValue(Constants.PREF_DICTATION_MACOS, false);
         }
+        // The same for Eclipse Terminal control, which goes with bypass permissions mode.
+        if (!store.getBoolean(Constants.PREF_LIVE_AUTO_MODE)) {
+            store.setValue(Constants.PREF_ECLIPSE_TERMINAL, false);
+        }
+        if (eclipseTerminalWarning != null) {
+            eclipseTerminalWarning.applied();
+        }
 
         NativeCore.setProxyOverrides(
             store.getString(Constants.PREF_HTTP_PROXY),
@@ -949,11 +1056,15 @@ public class ClaudePreferencePage extends FieldEditorPreferencePage implements I
             // Native library doesn't have setDebugMode — older build, skip silently.
         }
         try {
-            // Conversations already running keep what they launched with; this takes
-            // effect on the next one each tab starts.
+            // Conversations already running keep what they launched with. One that is then
+            // put into bypass mode gets a new process with its next message, since the
+            // running one cannot enter it (replaced_to_enter_bypass in chat.rs).
             NativeCore.setLiveAutoMode(store.getBoolean(Constants.PREF_LIVE_AUTO_MODE));
         } catch (UnsatisfiedLinkError ignored) {
             // Older build without setLiveAutoMode — skip silently.
+        }
+        if (!bypassBefore && store.getBoolean(Constants.PREF_LIVE_AUTO_MODE)) {
+            ClaudeCliView.recheckLaunch();
         }
         // The debug-only UI (Claude IDE Server view + its menu item) reacts to
         // this preference change via DebugModeSourceProvider — no call needed here.

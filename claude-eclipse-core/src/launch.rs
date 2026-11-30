@@ -205,8 +205,8 @@ pub fn cli_supports_flag(claude_cmd: &str, flag: &str) -> bool {
     let found = std::fs::File::open(&key.0)
         .map(|mut f| names_flag(&mut f, flag.as_bytes(), SCAN_CHUNK))
         .unwrap_or(false);
-    // One CLI at a time in practice; a handful of entries is the whole cache.
-    if cache.len() > 8 {
+    // One CLI at a time in practice, with an entry for each thing asked about it.
+    if cache.len() > 32 {
         cache.clear();
     }
     cache.push((key, found));

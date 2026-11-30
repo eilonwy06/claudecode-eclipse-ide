@@ -18,6 +18,7 @@ import com.anthropic.claudecode.eclipse.tools.EclipseCustomizePerspectiveTool;
 import com.anthropic.claudecode.eclipse.tools.EclipseDialogTool;
 import com.anthropic.claudecode.eclipse.tools.EclipseOpenPerspectiveTool;
 import com.anthropic.claudecode.eclipse.tools.EclipseShowViewTool;
+import com.anthropic.claudecode.eclipse.tools.EclipseTerminalTool;
 import com.anthropic.claudecode.eclipse.tools.ErrorLogTool;
 import com.anthropic.claudecode.eclipse.tools.FormatTool;
 import com.anthropic.claudecode.eclipse.tools.ForgeTool;
@@ -150,6 +151,15 @@ public class McpToolRegistry {
                 register(new com.anthropic.claudecode.eclipse.tools.pydev.PyDevCodeTool());
             } catch (LinkageError | RuntimeException e) {
                 Activator.logError("PyDev present but the pydevCode tool could not be created; skipping", e);
+            }
+        }
+        // Always listed where there is a Terminal view; whether it may do anything is a
+        // preference, off by default, that the tool reads on every call.
+        if (EclipseTerminalTool.available()) {
+            try {
+                register(new EclipseTerminalTool());
+            } catch (LinkageError | RuntimeException e) {
+                Activator.logError("Terminal view present but the eclipseTerminal tool could not be created; skipping", e);
             }
         }
         if (ToolSupport.installed(TargetPlatformTool.PDE)) register(new TargetPlatformTool());

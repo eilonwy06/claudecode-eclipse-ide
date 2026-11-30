@@ -577,6 +577,27 @@
             The font used for the Claude Terminal.
          </description>
       </fontDefinition>
+
+      <!-- The Claude Code view's text and its code. Each value is what the view's stylesheets
+           draw when the font is left alone (13px and 12px), so the defaults change nothing;
+           ClaudeGuiView reads the per-windowing-system value back from here. -->
+      <fontDefinition
+            id="com.anthropic.claudecode.eclipse.font.view"
+            label="Claude Code View Font"
+            categoryId="com.anthropic.claudecode.eclipse.themeCategory"
+            value="Segoe UI-regular-10">
+         <fontValue ws="cocoa" value=".AppleSystemUIFont-regular-13"/>
+         <fontValue ws="gtk" value="Sans-regular-10"/>
+      </fontDefinition>
+
+      <fontDefinition
+            id="com.anthropic.claudecode.eclipse.font.viewMonospace"
+            label="Claude Code View Monospace Font"
+            categoryId="com.anthropic.claudecode.eclipse.themeCategory"
+            value="Cascadia Code-regular-9">
+         <fontValue ws="cocoa" value="Menlo-regular-12"/>
+         <fontValue ws="gtk" value="Monospace-regular-9"/>
+      </fontDefinition>
    </extension>
 
    <!-- Preference Initializer -->

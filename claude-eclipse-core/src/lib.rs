@@ -2,6 +2,7 @@ mod account_models;
 mod archive;
 mod bookmarks;
 mod bridge;
+mod bypass_guard;
 mod chat;
 mod chrome;
 mod cli_ask;
@@ -1920,6 +1921,24 @@ pub extern "system" fn Java_com_anthropic_claudecode_eclipse_NativeCore_setLiveA
         LIVE_AUTO_MODE.store(enabled != 0, Ordering::Relaxed);
     }));
     finish_export(&mut env, "setLiveAutoMode", result, ())
+}
+
+/// The `hooks` setting for a Claude Terminal session as JSON, the same one the chat's own
+/// launch passes, or an empty string for none.
+#[no_mangle]
+pub extern "system" fn Java_com_anthropic_claudecode_eclipse_NativeCore_eclipseTerminalHooks(
+    mut env: JNIEnv,
+    _class: JClass,
+    claude_cmd: JString,
+    mcp_port: jint,
+) -> jstring {
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        let claude_cmd: String = jstr(&mut env, &claude_cmd);
+        let port = u16::try_from(mcp_port).unwrap_or(0);
+        let hooks = bypass_guard::hooks_for(live_auto_mode(), &claude_cmd, port);
+        jout(&mut env, hooks.map(|h| h.to_string()).unwrap_or_default(), "")
+    }));
+    finish_export(&mut env, "eclipseTerminalHooks", result, std::ptr::null_mut())
 }
 
 /// Whether the CLI that `claude_cmd` runs knows `flag`, for the Claude Terminal's launch:
