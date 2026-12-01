@@ -4,7 +4,17 @@ All notable changes to Claude Code for Eclipse are documented here.
 
 ---
 
-## [3.2.32] — 2026-11-30 *(current)*
+## [3.2.33] — 2026-12-01 *(current)*
+
+### Added
+- `closeEditor` tool: Claude closes a file's editor tabs. A file with unsaved changes stays open.
+
+### Fixed
+- On Windows, `checkDocumentDirty` and `saveDocument` find open files that are outside the workspace.
+
+---
+
+## [3.2.32] — 2026-11-30
 
 ### Added
 - **Claude Code View Font** and **Claude Code View Monospace Font**: set the view's fonts and their sizes (Preferences › General › Appearance › Colors and Fonts) ([@OskarWaldemarsson](https://github.com/OskarWaldemarsson), issue #256).
