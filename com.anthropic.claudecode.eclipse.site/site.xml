@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <site>
-   <feature url="features/com.anthropic.claudecode.eclipse.feature_3.2.32.jar" id="com.anthropic.claudecode.eclipse.feature" version="3.2.32"/>
+   <feature url="features/com.anthropic.claudecode.eclipse.feature_3.2.33.jar" id="com.anthropic.claudecode.eclipse.feature" version="3.2.33"/>
 </site>
