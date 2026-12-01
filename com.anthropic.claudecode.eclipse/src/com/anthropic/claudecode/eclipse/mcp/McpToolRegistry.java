@@ -13,6 +13,7 @@ import com.anthropic.claudecode.eclipse.tools.CheckDocumentDirtyTool;
 import com.anthropic.claudecode.eclipse.tools.ClaudeCodeEclipseTool;
 import com.anthropic.claudecode.eclipse.tools.CleanTool;
 import com.anthropic.claudecode.eclipse.tools.CloseAllDiffTabsTool;
+import com.anthropic.claudecode.eclipse.tools.CloseEditorTool;
 import com.anthropic.claudecode.eclipse.tools.DebugTool;
 import com.anthropic.claudecode.eclipse.tools.EclipseCustomizePerspectiveTool;
 import com.anthropic.claudecode.eclipse.tools.EclipseDialogTool;
@@ -72,6 +73,7 @@ public class McpToolRegistry {
         register(new GetWorkspaceFoldersTool());
         register(new CheckDocumentDirtyTool());
         register(new SaveDocumentTool());
+        register(new CloseEditorTool());
         register(new GetDiagnosticsTool());
         register(new CloseAllDiffTabsTool());
         // Unconditional: BuildTool needs only org.eclipse.core.resources, RunAsTool only
