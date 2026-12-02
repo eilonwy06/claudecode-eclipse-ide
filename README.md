@@ -106,7 +106,7 @@ Go to **Window → Show View → Other → Claude Code** and open the views you 
 | `Ctrl+F` | Find in Conversation, in the Claude Code view |
 | `Ctrl+D` | Start or stop dictation, in the Claude Code view (when speech-to-text is enabled) |
 
-These are also available from the **Claude Code** menu in the menu bar and from the right-click context menu in any text editor. A project's context menu carries **Open Claude Here**, holding **Claude Code** and **Claude Terminal**, and **Show In ▸ Claude Code** opens the selected folder as a directory tab. The **Problems** and **Console** views' context menus carry **Send to Claude Terminal** and **Send to Claude Code**: the selected problems, each as its file at its line with its message, or the selected console text (the caret's line when nothing is selected), put at Claude's prompt to send with your question.
+These are also available from the **Claude Code** menu in the menu bar and from the right-click context menu in any text editor. A project's context menu carries **Open Claude Here**, holding **Claude Code** and **Claude Terminal**, and **Show In ▸ Claude Code** opens the selected folder as a directory tab. The **Problems** and **Console** views' context menus carry **Send to Claude Terminal** and **Send to Claude Code**: the selected problems, each as its file at its line with its message, or the selected console text (the caret's line when nothing is selected), put at Claude's prompt to send with your question. **Send Selection to Claude Code** and **Add File to Claude Code** do the same from the editor and the **Claude Code** menu, and **Send to Claude Code** in the Project and Package Explorers mentions the selected files and folders. **Fix with Claude Code** is a quick fix for errors and warnings (the Problems view, and Ctrl+1 in an editor) and is on a failed test's context menu in the JUnit view: it puts the problem, or the test and the start of its trace, into the Claude Code view's message box. Nothing is sent until you send it.
 
 ### Chat Controls
 
@@ -190,6 +190,7 @@ Go to **Window → Preferences → Claude Code** to configure:
 | Setting | Default | Description |
 |---|---|---|
 | Track editor selection in real-time | On | Continuously track cursor/selection for Claude context |
+| Automatically save files before Claude reads or writes them. | On | Saves a file's unsaved changes in its editor just before Claude reads, edits or writes it, in both views. A read-only file, or one changed on disk since it was opened, is left as it is. Best effort: Claude Code carries on without it when its hooks are turned off or Eclipse cannot start the save within 3 seconds, and saving runs your editor's save actions |
 | Scroll Lock enabled by default | Off | New Claude Code and Claude Terminal tabs start with Scroll Lock on |
 | Claude command | `claude` | Path to the Claude CLI executable, or to a `.bat`/`.cmd`/`.sh` wrapper around it |
 | Arguments | *(empty)* | Additional CLI arguments (e.g., `--model claude-opus-4-7-20260418`) |

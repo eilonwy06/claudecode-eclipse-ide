@@ -12,17 +12,17 @@
    truly stop the front-end (joebiden18). */
 /** @param {string} tabId @param {(t: Tab) => void} fn */
 function withTab(tabId, fn) { const t = tabById(tabId); if (!t || t.cancelled) return; loadRender(t); fn(t); }
-window.onStreamStart   = (tabId) => withTab(tabId, () => { setStreaming(true); ensureWorking(); });
-window.onThinking      = (tabId, text) => withTab(tabId, (t) => { dropResumeNote(t); appendThinking(text); });
+window.onStreamStart   = (tabId) => withTab(tabId, (t) => { setStreaming(true); ensureWorking(); clearRetryStatus(t); });
+window.onThinking      = (tabId, text) => withTab(tabId, (t) => { dropResumeNote(t); clearRetryStatus(t); appendThinking(text); });
 window.onThinkingBlock = (tabId, kind) => withTab(tabId, () => {
   if (kind === 'narration') markNarration();
   else if (kind === 'start') endThinkingBlock();
 });
-window.onStreamText    = (tabId, text) => withTab(tabId, (t) => { dropResumeNote(t); appendAssistant(text); });
+window.onStreamText    = (tabId, text) => withTab(tabId, (t) => { dropResumeNote(t); clearRetryStatus(t); appendAssistant(text); });
 /* Turn over → the CLI has written this turn's user line, so the bubble sent a
    moment ago can finally learn which transcript line it owns (its hover actions
    stay hidden until then). */
-const streamEnded = (tabId) => withTab(tabId, (t) => { t.compacting = false; hideWorking(); endAssistant(); setStreaming(false); backfillMessageIds(t); if (typeof refreshReplies === 'function') refreshReplies(t); refreshTabTitle(t); });
+const streamEnded = (tabId) => withTab(tabId, (t) => { t.compacting = false; clearRetryStatus(t); liveStopAll(t); hideWorking(); endAssistant(); setStreaming(false); backfillMessageIds(t); if (typeof refreshReplies === 'function') refreshReplies(t); refreshTabTitle(t); });
 /* A turn that Stop ended reports its end like any other, and by then everything of it is being
    dropped (withTab). A message queued behind it is not: the CLI runs it as the next turn once the
    stopped one is over, so that is where the guard comes off, and the turn that follows is shown. */
@@ -31,8 +31,12 @@ window.onStreamEnd = (tabId) => {
   if (t && t.cancelled && t.queuedAfterStop) { t.cancelled = false; t.queuedAfterStop = false; return; }
   streamEnded(tabId);
 };
-window.onToolStart     = (tabId, n) => withTab(tabId, (t) => { dropResumeNote(t); addToolLine(n); });
-window.onToolEnd       = (tabId, j) => withTab(tabId, (t) => { applyToolResult(j); startTurnAfterQueuedSend(t); });
+window.onToolStart     = (tabId, n) => withTab(tabId, (t) => { dropResumeNote(t); clearRetryStatus(t); addToolLine(n); });
+window.onToolEnd       = (tabId, j) => withTab(tabId, (t) => {
+  // A running command's live output gives way to its result (livetools.js).
+  try { const r = JSON.parse(j); if (r && r.id) liveResultArrived(t, r.id); } catch (e) {}
+  applyToolResult(j); startTurnAfterQueuedSend(t);
+});
 /* A running subagent's own current step (chat.rs never gives its OWN tool calls a
    top-level onToolStart — that would interleave a bogus line into the main
    transcript) — agents.js reads this to show what a running Agent is doing right now. */
@@ -111,6 +115,14 @@ window.onCliNotice = (tabId, json) => withTab(tabId, (t) => {
   // A hand-back for an Agent call it is the CLI's own wording of: it takes the place of the line
   // made from the agent's end event, when that is already up.
   if (n.kind === 'handback' && n.toolUseId) setHandback(t, n.toolUseId, n.text);
+  // A request the CLI will send again: the working line counts down to it (working.js).
+  else if (n.kind === 'retry') showRetryStatus(t, n);
+  // Another model answering: the CLI's words, a warning when the one picked could not be used,
+  // and then the model shown is the one answering (models.js).
+  else if (n.kind === 'fallback') {
+    addNotice(t, n.warning ? 'warning' : 'fallback', n.text, '');
+    if (n.warning && n.model) showFallbackModel(t, n.model);
+  }
   else addNotice(t, n.kind, n.text, n.body || '');
 });
 /* The working indicator lets go of "Compacting" once compaction is over. A moment later,

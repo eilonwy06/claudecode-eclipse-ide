@@ -102,6 +102,8 @@ fn allowed(request: &serde_json::Value) -> bool {
         // The Agent map's background task: what it has written so far. Only reads, but
         // takes the task's id, and nothing beside it.
         "get_task_output" => shaped(request, &[("task_id", |id| id.as_str().is_some_and(|id| !id.is_empty()))]),
+        // Run in background on a running command's card: that call, and nothing beside it.
+        "background_tasks" => shaped(request, &[("tool_use_id", |id| id.as_str().is_some_and(|id| !id.is_empty()))]),
         _ => false,
     }
 }
@@ -780,6 +782,19 @@ mod tests {
             json!({"subtype":"get_task_output","task_id":""}),
             json!({"subtype":"get_task_output","task_id":7}),
             json!({"subtype":"get_task_output","task_id":"b1","path":"C:/x"}),
+        ] {
+            assert!(!sendable(refused.clone()), "{refused}");
+        }
+    }
+
+    #[test]
+    fn a_running_command_is_sent_to_the_background_by_its_call_alone() {
+        assert!(sendable(json!({"subtype":"background_tasks","tool_use_id":"toolu_01GmRzRqNLN51YffDXBX441s"})));
+        for refused in [
+            json!({"subtype":"background_tasks"}),
+            json!({"subtype":"background_tasks","tool_use_id":""}),
+            json!({"subtype":"background_tasks","tool_use_id":7}),
+            json!({"subtype":"background_tasks","tool_use_id":"toolu_1","task_id":"b1"}),
         ] {
             assert!(!sendable(refused.clone()), "{refused}");
         }

@@ -1047,6 +1047,11 @@ function applyAgentActivity(json, t) {
     if (typeof applyAgentPermission === 'function') applyAgentPermission(info, t || activeTab());
     return;
   }
+  // A task sent to the background or ended (livetools.js): named by its task id, not a call's.
+  if (info && info.kind === 'taskUpdated') {
+    if (typeof liveTaskUpdated === 'function') liveTaskUpdated(t || activeTab(), info);
+    return;
+  }
   if (!info || !info.parentId) return;
   const log = ensureAgentLog(info.parentId);
   if (info.kind === 'tokens') {
@@ -1107,6 +1112,8 @@ function applyAgentActivity(json, t) {
     // its start; an older CLI says neither, and the log keeps what it had.
     if (info.subagentType) log.subagentType = info.subagentType;
     if (typeof info.isBackgrounded === 'boolean') log.isBackgrounded = info.isBackgrounded;
+    // A shell run in the foreground: its output is shown while it runs (livetools.js).
+    if (typeof liveTaskStarted === 'function') liveTaskStarted(t || activeTab(), info);
   }
   if (window.renderAgentsPanel) window.renderAgentsPanel();
 }
@@ -1710,6 +1717,9 @@ function doCancel() {
   // when the next turn starts (doSend / onStreamStart).
   t.queuedAfterStop = (t.queuedSends || 0) > 0;   // a message waiting behind this turn still runs (stream.js, onStreamEnd)
   t.cancelled = true;
+  // Nothing of the stopped turn is asked about or counted down any more.
+  if (typeof clearRetryStatus === 'function') clearRetryStatus(t);
+  if (typeof liveStopAll === 'function') liveStopAll(t);
   if (window._cancelRequest) window._cancelRequest(t.id);
   // Mark the stop point: if a tool was running, turn only THAT tool line's dot red
   // (earlier dots stay green) → note "Tool interrupted"; otherwise it was a plain
@@ -1754,7 +1764,7 @@ function makeNoticeTurn(kind, text, body, mono) {
     el.appendChild(head); el.appendChild(b); turn.appendChild(el);
   } else {
     const note = document.createElement('div');
-    note.className = kind === 'refusal' ? 'notice warn' : 'notice';
+    note.className = kind === 'refusal' || kind === 'warning' ? 'notice warn' : 'notice';
     note.textContent = text;
     turn.appendChild(note);
   }

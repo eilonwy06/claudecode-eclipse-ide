@@ -23,6 +23,9 @@ public final class Constants {
     public static final String PREF_CLAUDE_ARGS = "claudeArguments";
     public static final String PREF_LOG_LEVEL = "logLevel";
     public static final String PREF_TRACK_SELECTION = "trackSelection";
+    /** Save a file's unsaved changes before Claude reads, edits or writes it, in both views
+     *  (tools/SaveBeforeTool, through Claude Code's PreToolUse hook). */
+    public static final String PREF_SAVE_BEFORE_TOOLS = "saveBeforeTools";
     public static final String PREF_TERMINAL_POSITION = "terminalPosition";
     public static final String PREF_DEBUG_MODE = "debugMode";
 

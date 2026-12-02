@@ -41,15 +41,7 @@ final class SendToClaude {
     static void deliver(ExecutionEvent event, String text, Target target) {
         if (text == null || text.isBlank()) return;
         if (target == Target.CODE) {
-            IWorkbenchPage page = page(event);
-            if (page != null && page.findView(ClaudeGuiView.VIEW_ID) instanceof ClaudeGuiView view) {
-                page.activate(view);
-                view.addToComposer(text);
-            } else {
-                IWorkbenchWindow window = HandlerUtil.getActiveWorkbenchWindow(event);
-                MessageDialog.openInformation(window != null ? window.getShell() : null,
-                        "Claude Code", "No Claude Code view open.");
-            }
+            toCodeView(HandlerUtil.getActiveWorkbenchWindow(event), text);
             return;
         }
         ClaudeCliView terminal = AddFileHandler.findOpenTerminal(event);
@@ -62,6 +54,28 @@ final class SendToClaude {
         } else {
             Activator.log("Sent to the Claude Terminal: " + text.length() + " characters");
         }
+    }
+
+    /** Puts {@code text} into the composer of the Claude Code view of {@code window}, brought
+     *  forward, or says the view is not open. For callers with no command event of their own
+     *  ("Fix with Claude Code" in a quick fix). UI thread. */
+    static void toCodeView(IWorkbenchWindow window, String text) {
+        if (text == null || text.isBlank()) return;
+        IWorkbenchPage page = window != null ? window.getActivePage() : null;
+        if (page != null && page.findView(ClaudeGuiView.VIEW_ID) instanceof ClaudeGuiView view) {
+            page.activate(view);
+            view.addToComposer(text);
+        } else {
+            MessageDialog.openInformation(window != null ? window.getShell() : null,
+                    "Claude Code", "No Claude Code view open.");
+        }
+    }
+
+    /** Whether the Claude Code view is in use: not while the terminal is used exclusively. */
+    static boolean codeViewEnabled() {
+        Activator plugin = Activator.getDefault();
+        return plugin == null || !plugin.getPreferenceStore()
+                .getBoolean(com.anthropic.claudecode.eclipse.Constants.PREF_TERMINAL_ONLY);
     }
 
     private static ClaudeCliView openTerminal(ExecutionEvent event) {

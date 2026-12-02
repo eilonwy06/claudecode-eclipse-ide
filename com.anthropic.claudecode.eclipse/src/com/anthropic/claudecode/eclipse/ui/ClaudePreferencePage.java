@@ -231,6 +231,13 @@ public class ClaudePreferencePage extends FieldEditorPreferencePage implements I
                 "Track editor selection in real-time",
                 getFieldEditorParent()));
 
+        // Reaches both views: each conversation and Claude Terminal session gets the hook, and
+        // the box is read on every call, so a change counts from the next one.
+        addField(new BooleanFieldEditor(
+                Constants.PREF_SAVE_BEFORE_TOOLS,
+                "Automatically save files before Claude reads or writes them.",
+                getFieldEditorParent()));
+
         addField(new BooleanFieldEditor(
                 Constants.PREF_SCROLL_LOCK_DEFAULT,
                 "Scroll Lock enabled by default",

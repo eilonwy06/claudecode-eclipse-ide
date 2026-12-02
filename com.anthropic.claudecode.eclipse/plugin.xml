@@ -126,6 +126,24 @@
             name="Send to Claude Code"
             description="Put the selected console text into the Claude Code composer"
             categoryId="com.anthropic.claudecode.eclipse.commands.category"/>
+      <!-- The Claude Code view's own: editor selection and file, Explorer files and folders,
+           and a failed JUnit test. Each puts text into the composer, not sent. -->
+      <command
+            id="com.anthropic.claudecode.eclipse.commands.sendSelectionToCode"
+            name="Send Selection to Claude Code"
+            categoryId="com.anthropic.claudecode.eclipse.commands.category"/>
+      <command
+            id="com.anthropic.claudecode.eclipse.commands.addFileToCode"
+            name="Add File to Claude Code"
+            categoryId="com.anthropic.claudecode.eclipse.commands.category"/>
+      <command
+            id="com.anthropic.claudecode.eclipse.commands.sendResourcesToCode"
+            name="Send to Claude Code"
+            categoryId="com.anthropic.claudecode.eclipse.commands.category"/>
+      <command
+            id="com.anthropic.claudecode.eclipse.commands.fixTestFailure"
+            name="Fix with Claude Code"
+            categoryId="com.anthropic.claudecode.eclipse.commands.category"/>
    </extension>
 
    <!-- Active only while a card is awaiting an answer, so the binding below cannot
@@ -202,6 +220,18 @@
       <handler
             commandId="com.anthropic.claudecode.eclipse.commands.sendConsoleToCode"
             class="com.anthropic.claudecode.eclipse.ui.handlers.SendConsoleHandler:code"/>
+      <handler
+            commandId="com.anthropic.claudecode.eclipse.commands.sendSelectionToCode"
+            class="com.anthropic.claudecode.eclipse.ui.handlers.SendEditorToCodeHandler:selection"/>
+      <handler
+            commandId="com.anthropic.claudecode.eclipse.commands.addFileToCode"
+            class="com.anthropic.claudecode.eclipse.ui.handlers.SendEditorToCodeHandler:file"/>
+      <handler
+            commandId="com.anthropic.claudecode.eclipse.commands.sendResourcesToCode"
+            class="com.anthropic.claudecode.eclipse.ui.handlers.SendResourcesHandler"/>
+      <handler
+            commandId="com.anthropic.claudecode.eclipse.commands.fixTestFailure"
+            class="com.anthropic.claudecode.eclipse.ui.handlers.FixTestFailureHandler"/>
    </extension>
 
    <!-- Key Bindings -->
@@ -327,6 +357,26 @@
                   label="Add File to Claude Terminal"
                   mnemonic="A"
                   style="push"/>
+            <command
+                  commandId="com.anthropic.claudecode.eclipse.commands.sendSelectionToCode"
+                  label="Send Selection to Claude Code"
+                  style="push">
+               <visibleWhen checkEnabled="false">
+                  <with variable="com.anthropic.claudecode.eclipse.codeViewEnabled">
+                     <equals value="true"/>
+                  </with>
+               </visibleWhen>
+            </command>
+            <command
+                  commandId="com.anthropic.claudecode.eclipse.commands.addFileToCode"
+                  label="Add File to Claude Code"
+                  style="push">
+               <visibleWhen checkEnabled="false">
+                  <with variable="com.anthropic.claudecode.eclipse.codeViewEnabled">
+                     <equals value="true"/>
+                  </with>
+               </visibleWhen>
+            </command>
          </menu>
       </menuContribution>
 
@@ -343,6 +393,26 @@
                   commandId="com.anthropic.claudecode.eclipse.commands.addFile"
                   label="Add File to Claude Terminal"
                   style="push"/>
+            <command
+                  commandId="com.anthropic.claudecode.eclipse.commands.sendSelectionToCode"
+                  label="Send Selection to Claude Code"
+                  style="push">
+               <visibleWhen checkEnabled="false">
+                  <with variable="com.anthropic.claudecode.eclipse.codeViewEnabled">
+                     <equals value="true"/>
+                  </with>
+               </visibleWhen>
+            </command>
+            <command
+                  commandId="com.anthropic.claudecode.eclipse.commands.addFileToCode"
+                  label="Add File to Claude Code"
+                  style="push">
+               <visibleWhen checkEnabled="false">
+                  <with variable="com.anthropic.claudecode.eclipse.codeViewEnabled">
+                     <equals value="true"/>
+                  </with>
+               </visibleWhen>
+            </command>
          </menu>
       </menuContribution>
 
@@ -837,6 +907,78 @@
                </with>
             </visibleWhen>
          </menu>
+      </menuContribution>
+      <!-- "Send to Claude Code" for the files and folders selected in the Project and Package
+           Explorers (adapt, not instanceof: Java-model nodes too, as for Open Claude Here). -->
+      <menuContribution locationURI="popup:org.eclipse.ui.popup.any?after=additions">
+         <command
+               commandId="com.anthropic.claudecode.eclipse.commands.sendResourcesToCode"
+               icon="icons/claude-16.png"
+               label="Send to Claude Code"
+               style="push">
+            <visibleWhen checkEnabled="false">
+               <and>
+                  <with variable="com.anthropic.claudecode.eclipse.codeViewEnabled">
+                     <equals value="true"/>
+                  </with>
+                  <with variable="selection">
+                     <iterate ifEmpty="false" operator="and">
+                        <adapt type="org.eclipse.core.resources.IResource"/>
+                     </iterate>
+                  </with>
+               </and>
+            </visibleWhen>
+         </command>
+      </menuContribution>
+   </extension>
+
+   <!-- "Fix with Claude Code": a quick fix for errors and warnings (Problems view, and Ctrl+1 on
+        a problem with a marker), JDT's Ctrl+1 for problems found while typing, and the JUnit
+        view's failed tests. JDT and JUnit are optional: without them these stay unused. -->
+   <extension point="org.eclipse.ui.ide.markerResolution">
+      <markerResolutionGenerator
+            markerType="org.eclipse.core.resources.problemmarker"
+            matchChildren="true"
+            class="com.anthropic.claudecode.eclipse.ui.handlers.FixWithClaudeResolutions"/>
+   </extension>
+
+   <extension point="org.eclipse.jdt.ui.quickFixProcessors">
+      <quickFixProcessor
+            id="com.anthropic.claudecode.eclipse.javaFixWithClaude"
+            class="com.anthropic.claudecode.eclipse.ui.handlers.JavaFixWithClaude"/>
+   </extension>
+
+   <extension point="org.eclipse.core.expressions.propertyTesters">
+      <propertyTester
+            id="com.anthropic.claudecode.eclipse.failedTestTester"
+            type="org.eclipse.jdt.junit.model.ITestCaseElement"
+            namespace="com.anthropic.claudecode.eclipse"
+            properties="failedTest"
+            class="com.anthropic.claudecode.eclipse.ui.handlers.FixTestFailureHandler$Failed"/>
+   </extension>
+
+   <extension point="org.eclipse.ui.menus">
+      <menuContribution locationURI="popup:org.eclipse.jdt.junit.ResultView?after=additions">
+         <command
+               commandId="com.anthropic.claudecode.eclipse.commands.fixTestFailure"
+               icon="icons/claude-16.png"
+               label="Fix with Claude Code"
+               style="push">
+            <visibleWhen checkEnabled="false">
+               <and>
+                  <with variable="com.anthropic.claudecode.eclipse.codeViewEnabled">
+                     <equals value="true"/>
+                  </with>
+                  <with variable="selection">
+                     <count value="1"/>
+                     <iterate operator="and">
+                        <instanceof value="org.eclipse.jdt.junit.model.ITestCaseElement"/>
+                        <test property="com.anthropic.claudecode.eclipse.failedTest" forcePluginActivation="true"/>
+                     </iterate>
+                  </with>
+               </and>
+            </visibleWhen>
+         </command>
       </menuContribution>
    </extension>
 

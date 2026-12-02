@@ -1113,14 +1113,17 @@ public class ClaudeCliView extends ViewPart implements IShowInTarget {
     }
 
     /**
-     * The hook that reports a session's permission mode before each eclipseTerminal call,
-     * as the JSON of the {@code hooks} setting; empty for none.
+     * The session's PreToolUse hooks, as the JSON of the {@code hooks} setting; empty for none:
+     * the one that saves a file before Claude reads or writes it, and the one that reports the
+     * permission mode before each eclipseTerminal call (save_hook.rs).
      */
     private static String eclipseTerminalHooks(String claudeCmd, int port) {
         try {
             String hooks = NativeCore.eclipseTerminalHooks(claudeCmd, port);
             boolean added = hooks != null && !hooks.isEmpty();
-            ClaudeCodeView.debug("[terminal-launch] eclipseTerminal hook " + (added ? "added" : "not added"));
+            ClaudeCodeView.debug("[terminal-launch] hooks " + (added ? "added: "
+                    + (hooks.contains("Read|Edit|Write") ? "save " : "")
+                    + (hooks.contains("eclipseTerminal") ? "eclipseTerminal" : "") : "not added"));
             return added ? hooks : "";
         } catch (LinkageError olderCore) {
             return "";   // A library from before it; the tool then refuses this session.

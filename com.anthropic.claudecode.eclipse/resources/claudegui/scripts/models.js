@@ -147,9 +147,21 @@ function folderModelsHeard() {
   if (menu && menu.classList.contains('open')) renderModelList();
   if (typeof notifyStatusSelection === 'function') notifyStatusSelection();
 }
+/** The model shown for the tab in front: the one picked, or the one answering in its place when
+    the CLI said the picked one could not be used (system/model_fallback, stream.js). */
+function shownModelLabel() {
+  const t = activeTab();
+  return modelLabelFor(t && t.fallbackModel ? t.fallbackModel : curModel);
+}
+/** Another model answers for `t` until a model is picked again. */
+function showFallbackModel(t, model) {
+  if (!t) return;
+  t.fallbackModel = model;
+  if (t === activeTab()) { updateModelLabel(); notifyStatusSelection(); }
+}
 function updateModelLabel() {
   const el = document.getElementById('cur-model');
-  if (el) el.textContent = '(' + modelLabelFor(curModel) + ')';
+  if (el) el.textContent = '(' + shownModelLabel() + ')';
   if (typeof ultracodeFollowsModel === 'function') ultracodeFollowsModel();
 }
 function openModelChooser(e) {
@@ -213,8 +225,9 @@ function selectModel(id, opts) {
       return;
     }
   }
+  const t = activeTab(); if (t) t.fallbackModel = '';
   curModel = id; updateModelLabel(); closeMenus();
-  const t = activeTab(); if (t) t.model = id;
+  if (t) t.model = id;
   // Mark the switch in the transcript (VSCode behavior) — only mid-conversation.
   if (t && id !== prev && !(opts && opts.noDivider) && !t.pane.querySelector('.welcome')) {
     addModelSwitchDivider(id);
@@ -267,6 +280,7 @@ window.onResolvedModel = function(tabId, id) {
   warnIfDowngraded(t, id);                // check BEFORE the early-out below
   if (t.model) return;                    // only fill in an unset (Default) tab
   t.model = id;
+  if (t) t.fallbackModel = '';
   if (t === activeTab()) { curModel = id; updateModelLabel(); notifyStatusSelection(); }
 };
 
@@ -301,6 +315,7 @@ window.onSettingsChanged = function (tabId, json) {
     const id = entry ? entry.id : d.model;
     if (t.model !== id) {
       t.model = id;
+      if (t) t.fallbackModel = '';
       if (t === activeTab()) { curModel = id; updateModelLabel(); notifyStatusSelection(); }
       persistTabPrefs(t);
     }
@@ -473,7 +488,7 @@ function persistTabPrefs(t) {
 /* Push the current model/effort/thinking selection to the Java status bar so it
    updates immediately (rather than waiting for the next response). */
 function notifyStatusSelection() {
-  try { if (window._statusSelection) window._statusSelection(modelLabelFor(curModel), effort, thinkingOn ? '1' : '0', ultracodeOn ? '1' : '0'); }
+  try { if (window._statusSelection) window._statusSelection(shownModelLabel(), effort, thinkingOn ? '1' : '0', ultracodeOn ? '1' : '0'); }
   catch (e) {}
 }
 

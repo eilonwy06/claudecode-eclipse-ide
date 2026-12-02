@@ -104,7 +104,7 @@ impl ConfirmedCalls {
 
 /// The `hooks` setting a conversation is started with, when it can enter bypass mode and
 /// the CLI `knows` what the hook takes. None leaves its settings as they were.
-fn hooks(can_enter_bypass: bool, mcp_port: u16, knows: impl Fn(&str) -> bool) -> Option<Value> {
+pub(crate) fn hooks(can_enter_bypass: bool, mcp_port: u16, knows: impl Fn(&str) -> bool) -> Option<Value> {
     if !can_enter_bypass || mcp_port == 0 || !NEEDED.into_iter().all(knows) {
         return None;
     }
@@ -121,7 +121,9 @@ fn hooks(can_enter_bypass: bool, mcp_port: u16, knows: impl Fn(&str) -> bool) ->
     }] }))
 }
 
-/// [`hooks`] for the CLI that `claude_cmd` runs.
+/// [`hooks`] for the CLI that `claude_cmd` runs. Launches take it with the save hook, through
+/// [`crate::save_hook::launch_hooks_for`]; this one is kept for its tests.
+#[cfg(test)]
 pub fn hooks_for(can_enter_bypass: bool, claude_cmd: &str, mcp_port: u16) -> Option<Value> {
     hooks(can_enter_bypass, mcp_port, |text| {
         crate::launch::cli_supports_flag(claude_cmd, text)

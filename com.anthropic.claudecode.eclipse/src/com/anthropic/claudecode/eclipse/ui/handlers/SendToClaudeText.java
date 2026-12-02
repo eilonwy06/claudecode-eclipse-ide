@@ -89,4 +89,39 @@ final class SendToClaudeText {
         if (!trimmed.contains("\n") && !trimmed.contains("\r")) return trimmed;
         return PASTE_START + trimmed.replaceAll("\\R", "\r") + PASTE_END;
     }
+
+    /** How many lines of a failed test's trace go with it. */
+    static final int TRACE_LINES = 25;
+
+    /** A selection as Claude reads it: {@code @path#L3} or {@code @path#L3-9}. */
+    static String selection(String mentionPath, int startLine, int endLine) {
+        String lines = startLine == endLine ? "#L" + startLine : "#L" + startLine + "-" + endLine;
+        return "@" + mentionPath + lines;
+    }
+
+    /** Files and folders as one line of {@code @}-mentions. */
+    static String mentions(java.util.List<String> mentionPaths) {
+        StringBuilder out = new StringBuilder();
+        for (String path : mentionPaths) {
+            if (out.length() > 0) out.append(' ');
+            out.append('@').append(path);
+        }
+        return out.toString();
+    }
+
+    /** "Fix with Claude Code" on a problem: what goes into the composer. */
+    static String fixProblem(String problemLine) {
+        return "Fix this problem: " + problemLine;
+    }
+
+    /** "Fix with Claude Code" on a failed test: the test, then the start of its trace. */
+    static String testFailure(String testName, String trace) {
+        StringBuilder out = new StringBuilder("Fix this test failure: ").append(testName);
+        if (trace != null && !trace.isBlank()) {
+            String[] lines = trace.strip().split("\\R");
+            int kept = Math.min(lines.length, TRACE_LINES);
+            for (int i = 0; i < kept; i++) out.append('\n').append(lines[i]);
+        }
+        return out.toString();
+    }
 }

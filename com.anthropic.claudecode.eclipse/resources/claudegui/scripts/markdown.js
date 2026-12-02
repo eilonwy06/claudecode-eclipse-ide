@@ -537,7 +537,11 @@ function mdCodeBlock(lang, code, closed) {
       const c = /^@@/.test(line) ? 'df-hunk' : /^(\+\+\+|---) /.test(line) ? 'df-file' : line[0] === '+' ? 'df-add' : line[0] === '-' ? 'df-del' : '';
       return c ? '<span class="' + c + '">' + escapeHtml(line) + '</span>' : escapeHtml(line);
     }).join('\n');
-  } else body = escapeHtml(code);
+  } else {
+    // Coloured once the block is finished, in a language highlight.js knows; plain otherwise.
+    const coloured = closed && typeof highlightCode === 'function' ? highlightCode(l, code) : null;
+    body = coloured || escapeHtml(code);
+  }
   return '<pre><div class="cb-head"><span>' + escapeHtml(lang || 'code') +
     '</span><button title="Copy" onclick="copyCode(this)">' + ICONS.COPY + '</button></div><code>' + body + '</code></pre>';
 }

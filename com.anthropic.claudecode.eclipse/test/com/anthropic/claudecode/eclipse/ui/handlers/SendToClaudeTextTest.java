@@ -92,4 +92,40 @@ class SendToClaudeTextTest {
         assertEquals("\u001b[200~one\rtwo\u001b[201~", SendToClaudeText.forTerminal("one\r\ntwo"));
         assertEquals("\u001b[200~one\rtwo\u001b[201~", SendToClaudeText.forTerminal("one\ntwo\n"));
     }
+
+    @Test
+    void aSelectionIsItsFileAtItsLines() {
+        assertEquals("@src/A.java#L12", SendToClaudeText.selection("src/A.java", 12, 12));
+        assertEquals("@src/A.java#L3-9", SendToClaudeText.selection("src/A.java", 3, 9));
+        assertEquals("@\"my src/A.java\"#L1-2", SendToClaudeText.selection("\"my src/A.java\"", 1, 2));
+    }
+
+    @Test
+    void severalFilesAndFoldersAreMentionedOnOneLine() {
+        assertEquals("@src/A.java @docs @\"my src\"",
+                SendToClaudeText.mentions(java.util.List.of("src/A.java", "docs", "\"my src\"")));
+        assertEquals("", SendToClaudeText.mentions(java.util.List.of()));
+    }
+
+    @Test
+    void aProblemToFixSaysSoBeforeTheProblem() {
+        assertEquals("Fix this problem: @src/A.java#L12 Error: x cannot be resolved",
+                SendToClaudeText.fixProblem(SendToClaudeText.problem("src/A.java", 12, IMarker.SEVERITY_ERROR, "x cannot be resolved")));
+    }
+
+    @Test
+    void aTestFailureToFixIsTheTestThenTheStartOfItsTrace() {
+        StringBuilder trace = new StringBuilder("org.opentest4j.AssertionFailedError: expected: <1> but was: <2>\r\n");
+        for (int i = 0; i < 40; i++) trace.append("\tat a.B.c(B.java:").append(i).append(")\r\n");
+
+        String text = SendToClaudeText.testFailure("com.x.FooTest.bar", trace.toString());
+
+        String[] lines = text.split("\n", -1);
+        assertEquals("Fix this test failure: com.x.FooTest.bar", lines[0]);
+        assertEquals("org.opentest4j.AssertionFailedError: expected: <1> but was: <2>", lines[1]);
+        assertEquals(1 + SendToClaudeText.TRACE_LINES, lines.length, "the trace is cut short");
+        assertEquals("\tat a.B.c(B.java:" + (SendToClaudeText.TRACE_LINES - 2) + ")", lines[lines.length - 1]);
+        assertEquals("Fix this test failure: com.x.FooTest.bar", SendToClaudeText.testFailure("com.x.FooTest.bar", null));
+        assertEquals("Fix this test failure: com.x.FooTest.bar", SendToClaudeText.testFailure("com.x.FooTest.bar", " \r\n"));
+    }
 }

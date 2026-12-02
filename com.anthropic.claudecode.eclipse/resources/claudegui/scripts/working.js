@@ -300,6 +300,67 @@ function hideWorking() {
   if (workingEl) { workingEl.remove(); workingEl = null; }
   sweepWorkingNodes(streamPane());
 }
+
+/* ---- Retry countdown: a request the API refused for now (system/api_retry, chat.rs) is sent
+   again by the CLI, and the working line says when and which attempt, counting down, in place
+   of the verbs, until the reply goes on, the turn ends or it is stopped. Kept on the tab and
+   drawn into the indicator of the tab in front; a subagent's retry is not the reply's. ---- */
+const RETRY_TICK_MS = 500;
+let retryTicker = null;
+
+function retryText(r, now) {
+  const secs = Math.max(0, Math.ceil((r.at - now) / 1000));
+  return 'Retrying in ' + secs + 's · attempt ' + r.attempt + (r.attempt <= r.most ? ' of ' + r.most : '');
+}
+
+function showRetryStatus(t, n) {
+  if (!t || !n || n.subagent || !t.streaming) return;
+  t.retry = { at: Date.now() + (Number(n.delayMs) || 0), attempt: Number(n.attempt) || 0, most: Number(n.maxRetries) || 0 };
+  if (window.__ccDebug && window._debugLog) { try { _debugLog('[retry] attempt ' + t.retry.attempt + ' of ' + t.retry.most); } catch (e) {} }
+  retryTick();
+  if (!retryTicker) retryTicker = setInterval(retryTick, RETRY_TICK_MS);
+}
+
+/** Writes the countdown into the indicator of the tab in front; stops once no tab has one. */
+function retryTick() {
+  // A turn that ended without its end reaching here (a stop from the tool, a process that
+  // died) takes its countdown with it, so the next turn never opens on an old one.
+  tabs.forEach(x => { if (x.retry && !x.streaming) clearRetryStatus(x); });
+  if (!tabs.some(x => x.retry)) { clearInterval(retryTicker); retryTicker = null; return; }
+  const t = activeTab();
+  if (!t || !t.retry || t !== rtab) return;
+  if (!workingEl) ensureWorking();
+  const el = workingEl && workingEl.querySelector('.gerund');
+  if (!el) return;
+  // The verbs would write over it: they wait until the countdown is over.
+  if (gerundCycleTimer) { clearTimeout(gerundCycleTimer); gerundCycleTimer = null; }
+  if (gerundTypeTimer) { clearTimeout(gerundTypeTimer); gerundTypeTimer = null; }
+  el.textContent = retryText(t.retry, Date.now());
+  el.dataset.retry = '1';   // what releaseRetryText looks for
+}
+
+/** The reply went on, the turn ended or was stopped: the verbs come back while it still runs. */
+function clearRetryStatus(t) {
+  if (!t) return;
+  t.retry = null;
+  releaseRetryText(t);
+}
+
+/** Takes the countdown's words out of the indicator they were written into, whether or not the
+ *  tab still has a countdown: an indicator kept for the next turn must not open on them. */
+function releaseRetryText(t) {
+  if (t !== rtab || !workingEl) return;
+  const el = workingEl.querySelector('.gerund');
+  if (!el || !el.dataset.retry) return;
+  delete el.dataset.retry;
+  el.textContent = '';
+  if (!t.streaming) return;
+  const next = shuffledGerunds[Math.floor(Math.random() * shuffledGerunds.length)];
+  gerundIdx = Math.max(0, shuffledGerunds.indexOf(next));
+  workingGerund = next;
+  gerundHold = GERUND_HOLD_START;
+  morphGerund('', workingGerund, el, () => { scheduleGerund(); });
+}
 /* Remove every indicator in a pane, handle or no handle. `workingEl` is swapped
    per tab by loadRender, so a badly-timed tab switch can leave one in the DOM that
    no global points at any more — a lost handle must not become a permanent gerund. */

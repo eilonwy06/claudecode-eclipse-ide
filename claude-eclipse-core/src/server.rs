@@ -588,9 +588,39 @@ async fn pre_tool_use_handler(
     let Ok(hook) = serde_json::from_slice::<serde_json::Value>(&body) else {
         return StatusCode::BAD_REQUEST.into_response();
     };
-    match state.confirmed_calls.before_tool(&hook, std::time::Instant::now()) {
-        Some(decision) => axum::Json(decision).into_response(),
-        None => StatusCode::OK.into_response(),
+    if let Some(decision) = state.confirmed_calls.before_tool(&hook, std::time::Instant::now()) {
+        return axum::Json(decision).into_response();
+    }
+    // A Read, Edit or Write about to run: its file's unsaved changes are saved first, when the
+    // preference allows it (Java decides). The answer is the same whatever came of it, and says
+    // nothing about the call, which Claude Code then checks as it would have.
+    if let Some(request) = crate::save_hook::save_request(&hook) {
+        save_before_tool(&state, request).await;
+    }
+    StatusCode::OK.into_response()
+}
+
+/// Asks Java to save the file in `request` ([`crate::save_hook::save_request`]), and waits for
+/// the answer on a blocking thread so the server goes on meanwhile.
+async fn save_before_tool(state: &Arc<AppState>, request: serde_json::Value) {
+    let callback = {
+        let guard = state.tool_callback.lock().unwrap();
+        guard.as_ref().map(|cb| (Arc::clone(&cb.java_vm), Arc::clone(&cb.callback)))
+    };
+    let Some((java_vm, callback)) = callback else { return };
+    let args = request.to_string();
+    let outcome = tokio::task::spawn_blocking(move || {
+        crate::mcp::call_java_tool(&java_vm, &callback, crate::save_hook::SAVE_REQUEST, &args)
+    })
+    .await;
+    if crate::is_debug() {
+        // What came of it, not the file: the outcome names no path or content.
+        let said = outcome
+            .ok()
+            .and_then(|raw| serde_json::from_str::<serde_json::Value>(&raw).ok())
+            .and_then(|v| v["content"][0]["text"].as_str().map(str::to_string))
+            .unwrap_or_default();
+        crate::elog!("[save-hook] {}", said);
     }
 }
 
@@ -898,6 +928,26 @@ mod tests {
         assert!(body.to_ascii_lowercase().contains("content-type: application/json"), "{body}");
         assert!(body.contains(r#""permissionDecision":"deny""#), "{body}");
         assert!(!confirmed("toolu_2"));
+    }
+
+    #[test]
+    fn a_save_report_never_decides_whether_the_call_runs() {
+        use crate::bypass_guard::ROUTE;
+        let (server, port) = start_server();
+        let local = format!("127.0.0.1:{port}");
+        let bearer = format!("Authorization: Bearer {}\r\n", server.auth_token());
+        for (tool, mode) in [("Read", "default"), ("Edit", "plan"), ("Write", "bypassPermissions"), ("Edit", "acceptEdits")] {
+            let report = serde_json::json!({
+                "hook_event_name": "PreToolUse", "tool_name": tool, "tool_use_id": "toolu_1",
+                "permission_mode": mode, "cwd": "C:/work", "tool_input": { "file_path": "A.java" },
+            })
+            .to_string();
+            assert_eq!(request(port, "POST", ROUTE, &local, "", &report).0, 401, "the token is still needed");
+            let (status, body) = request(port, "POST", ROUTE, &local, &bearer, &report);
+            assert_eq!(status, 200, "{tool} {mode}");
+            assert!(!body.contains("permissionDecision"), "{tool} {mode}: {body}");
+            assert!(!body.contains("hookSpecificOutput"), "{tool} {mode}: {body}");
+        }
     }
 
     #[test]

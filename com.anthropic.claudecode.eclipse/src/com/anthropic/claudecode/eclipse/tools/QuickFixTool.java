@@ -15,6 +15,7 @@ import com.anthropic.claudecode.eclipse.editor.UiHelper;
 import com.anthropic.claudecode.eclipse.mcp.McpTool;
 import com.anthropic.claudecode.eclipse.mcp.McpToolResult;
 import com.anthropic.claudecode.eclipse.ui.ClaudeCodeView;
+import com.anthropic.claudecode.eclipse.ui.handlers.FixWithClaudeResolutions;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 
@@ -105,7 +106,10 @@ public class QuickFixTool implements McpTool {
                 });
                 p.addProperty("message", m.getAttribute(IMarker.MESSAGE, ""));
                 JsonArray fixes = new JsonArray();
-                for (IMarkerResolution r : IDE.getMarkerHelpRegistry().getResolutions(m)) fixes.add(r.getLabel());
+                for (IMarkerResolution r : IDE.getMarkerHelpRegistry().getResolutions(m)) {
+                    // "Fix with Claude Code" hands the problem to Claude: never offered to Claude itself.
+                    if (!FixWithClaudeResolutions.isOurs(r)) fixes.add(r.getLabel());
+                }
                 p.add("fixes", fixes);
                 out.add(p);
             }
@@ -144,6 +148,7 @@ public class QuickFixTool implements McpTool {
             IMarkerResolution chosen = null;
             List<String> offered = new ArrayList<>();
             for (IMarkerResolution r : IDE.getMarkerHelpRegistry().getResolutions(marker)) {
+                if (FixWithClaudeResolutions.isOurs(r)) continue;
                 offered.add(r.getLabel());
                 if (chosen == null && label.equals(r.getLabel())) chosen = r;
             }

@@ -19,6 +19,7 @@ mod mentions;
 mod npm_update;
 mod promptcache;
 mod resume_turn;
+mod save_hook;
 mod server;
 mod session;
 mod shell_env;
@@ -1935,7 +1936,7 @@ pub extern "system" fn Java_com_anthropic_claudecode_eclipse_NativeCore_eclipseT
     let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
         let claude_cmd: String = jstr(&mut env, &claude_cmd);
         let port = u16::try_from(mcp_port).unwrap_or(0);
-        let hooks = bypass_guard::hooks_for(live_auto_mode(), &claude_cmd, port);
+        let hooks = save_hook::launch_hooks_for(live_auto_mode(), &claude_cmd, port);
         jout(&mut env, hooks.map(|h| h.to_string()).unwrap_or_default(), "")
     }));
     finish_export(&mut env, "eclipseTerminalHooks", result, std::ptr::null_mut())

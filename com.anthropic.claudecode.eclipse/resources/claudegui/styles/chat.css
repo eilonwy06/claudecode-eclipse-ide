@@ -862,3 +862,10 @@ html.hide-pre-compact .pane > .pre-compact + .turn:not(.pre-compact) { margin-to
 /* The model's narration between steps, drawn as text (history.js, chat.js markNarration) with a muted tag. */
 .a-item.narration .a-body { color: var(--fg-soft); }
 .narr-hint { color: var(--fg-dim); font-size: .92em; }
+
+/* livetools.js: "Run in background" under a running command, and why it could not be done. */
+.live-bar { display: flex; align-items: center; gap: 10px; margin: 2px 0 4px; font-size: calc(var(--view-font-size, 13px) - 2px); }
+.live-bg { color: var(--fg-faint); cursor: pointer; white-space: nowrap; }
+.live-bg:hover, .live-bg:focus-visible { color: var(--fg-soft); text-decoration: underline; }
+.live-bg.busy { opacity: .5; cursor: default; text-decoration: none; }
+.live-err { color: var(--red); }

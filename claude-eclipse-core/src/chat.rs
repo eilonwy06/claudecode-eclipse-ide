@@ -1989,7 +1989,7 @@ fn spawn_persistent(
     cmd_args.push("--settings".into());
     cmd_args.push(launch_settings_arg(
         ultracode,
-        crate::bypass_guard::hooks_for(can_enter_bypass, claude_cmd, mcp_port),
+        crate::save_hook::launch_hooks_for(can_enter_bypass, claude_cmd, mcp_port),
     ));
     if mcp_port > 0 {
         // Keep the eclipse MCP server registered so its IDE tools stay available
@@ -2749,6 +2749,25 @@ fn reader_loop(
                             fire_string(&java_vm, &callbacks, "onCliNotice", &payload);
                         }
                     }
+                    // A request the API refused for now (overloaded, rate-limited, …) that the
+                    // CLI will send again: the working line counts down to the next attempt.
+                    "api_retry" => {
+                        if let Some(payload) = retry_notice_json(&event) {
+                            if crate::is_debug() {
+                                crate::elog!("[chat] api retry {}", payload);
+                            }
+                            fire_string(&java_vm, &callbacks, "onCliNotice", &payload);
+                        }
+                    }
+                    // Another model answering in place of the one picked, in the CLI's words.
+                    "model_fallback" => {
+                        if let Some(payload) = fallback_notice_json(&event) {
+                            if crate::is_debug() {
+                                crate::elog!("[chat] model fallback, trigger {}", event["trigger"]);
+                            }
+                            fire_string(&java_vm, &callbacks, "onCliNotice", &payload);
+                        }
+                    }
                     "compact_boundary" => {
                         let md = &event["compact_metadata"];
                         let payload = serde_json::json!({
@@ -3302,6 +3321,70 @@ fn notice_json(event: &serde_json::Value) -> Option<String> {
     Some(serde_json::json!({ "kind": kind, "text": text }).to_string())
 }
 
+/// What the page is told when a task starts (`system/task_started`): its task id beside the
+/// tool call that started it, for the Agent map's Stop and a running command's live output.
+fn task_started_payload(event: &serde_json::Value) -> Option<serde_json::Value> {
+    let tool_use_id = event["tool_use_id"].as_str()?;
+    let task_id = event["task_id"].as_str()?;
+    Some(serde_json::json!({
+        "parentId": tool_use_id,
+        "kind": "taskId",
+        "taskId": task_id,
+        // What the CLI says this agent is, which the Agent map shows; absent from an older
+        // CLI's event, and then the page goes without.
+        "subagentType": event["subagent_type"].as_str(),
+        "isBackgrounded": event["is_backgrounded"].as_bool(),
+        // A shell (local_bash) run in the foreground is the one whose output the page reads
+        // while it runs; one the CLI keeps out of the transcript is not shown.
+        "taskType": event["task_type"].as_str(),
+        "skipTranscript": event["skip_transcript"].as_bool(),
+    }))
+}
+
+/// What the page is told when a task is sent to the background or ends (`system/task_updated`),
+/// so it stops asking for that command's output. None for any other change.
+fn task_updated_payload(event: &serde_json::Value) -> Option<serde_json::Value> {
+    let task_id = event["task_id"].as_str().filter(|id| !id.is_empty())?;
+    let patch = &event["patch"];
+    let backgrounded = patch["is_backgrounded"].as_bool();
+    let status = patch["status"].as_str();
+    if backgrounded.is_none() && status.is_none() {
+        return None;
+    }
+    Some(serde_json::json!({
+        "kind": "taskUpdated", "taskId": task_id, "isBackgrounded": backgrounded, "status": status,
+    }))
+}
+
+/// The working line's retry status for a `system/api_retry` event, as `onCliNotice` takes it:
+/// which attempt is next, out of how many, and how long until it. A subagent's retry is said to
+/// be one, so it cannot stand for the main reply's.
+fn retry_notice_json(event: &serde_json::Value) -> Option<String> {
+    let attempt = event["attempt"].as_u64()?;
+    let most = event["max_retries"].as_u64()?;
+    let delay = event["retry_delay_ms"].as_u64()?;
+    let subagent = event["parent_tool_use_id"].as_str().is_some_and(|id| !id.is_empty());
+    Some(serde_json::json!({
+        "kind": "retry", "attempt": attempt, "maxRetries": most, "delayMs": delay, "subagent": subagent,
+    }).to_string())
+}
+
+/// The line for a `system/model_fallback` event (another model answering), as `onCliNotice`
+/// takes it: the CLI's own words, and a warning when the model asked for could not be used at
+/// all, which is when the model shown has to change with it.
+fn fallback_notice_json(event: &serde_json::Value) -> Option<String> {
+    let text = event["content"].as_str()?.trim();
+    if text.is_empty() {
+        return None;
+    }
+    let trigger = event["trigger"].as_str();
+    let warning = matches!(trigger, Some("model_not_found" | "permission_denied"));
+    Some(serde_json::json!({
+        "kind": "fallback", "text": text, "trigger": trigger,
+        "model": event["fallback_model"].as_str(), "warning": warning,
+    }).to_string())
+}
+
 /// Keeps `tasks` up to date from a `system/task_started` or `system/task_updated` event; any
 /// other event leaves it alone.
 fn note_agent_task(tasks: &mut AgentTasks, event: &serde_json::Value) {
@@ -3752,19 +3835,14 @@ fn process_event_value(
                 // (ChatManager::stop_task), which has to fire WHILE it's still running.
                 // task_notification (above) only arrives on completion, too late to stop
                 // anything; this is the only event carrying task_id this early, paired
-                // with tool_use_id so it can be matched to the right agentLogs entry.
-                if let (Some(tool_use_id), Some(task_id)) =
-                    (event["tool_use_id"].as_str(), event["task_id"].as_str())
-                {
-                    let payload = serde_json::json!({
-                        "parentId": tool_use_id,
-                        "kind": "taskId",
-                        "taskId": task_id,
-                        // What the CLI says this agent is, which the Agent map shows; absent
-                        // from an older CLI's event, and then the page goes without.
-                        "subagentType": event["subagent_type"].as_str(),
-                        "isBackgrounded": event["is_backgrounded"].as_bool(),
-                    });
+                // with tool_use_id so it can be matched to the right agentLogs entry. A shell
+                // run in the foreground is told the same way, for its live output.
+                if let Some(payload) = task_started_payload(event) {
+                    fire_string(java_vm, callbacks, "onAgentActivity", &payload.to_string());
+                }
+            } else if event["subtype"].as_str() == Some("task_updated") {
+                // A command sent to the background, or ended: the page stops reading its output.
+                if let Some(payload) = task_updated_payload(event) {
                     fire_string(java_vm, callbacks, "onAgentActivity", &payload.to_string());
                 }
             } else if event["subtype"].as_str() == Some("background_tasks_changed") {
@@ -5356,6 +5434,116 @@ mod permission_response_tests {
             let r = permission_response(bad, &json!({"command":"x"}), &json!([]));
             assert_eq!(r["behavior"], "deny", "{bad:?}");
             assert_eq!(r["interrupt"], false, "{bad:?}");
+        }
+    }
+}
+
+#[cfg(test)]
+mod live_task_tests {
+    use super::{fallback_notice_json, retry_notice_json, task_started_payload, task_updated_payload};
+    use serde_json::{json, Value};
+
+    /// A foreground `ping` as CLI 2.1.332 announced it under the chat view's own flags
+    /// (probed 2026-12-02).
+    fn foreground_ping() -> Value {
+        json!({"type":"system","subtype":"task_started","task_id":"buc542qet","run_id":"0mx4zk7s5-47d50447",
+               "tool_use_id":"toolu_01GmRzRqNLN51YffDXBX441s","description":"Ping localhost 12 times in the foreground",
+               "is_backgrounded":false,"task_type":"local_bash","uuid":"u1","session_id":"s1"})
+    }
+
+    fn parsed(s: Option<String>) -> Option<Value> {
+        s.map(|s| serde_json::from_str(&s).expect("JSON"))
+    }
+
+    #[test]
+    fn a_started_command_reaches_the_page_with_its_kind_beside_its_call() {
+        assert_eq!(
+            task_started_payload(&foreground_ping()),
+            Some(json!({"parentId":"toolu_01GmRzRqNLN51YffDXBX441s","kind":"taskId","taskId":"buc542qet",
+                        "subagentType":null,"isBackgrounded":false,"taskType":"local_bash","skipTranscript":null}))
+        );
+        let mut agent = foreground_ping();
+        agent["task_type"] = json!("local_agent");
+        agent["subagent_type"] = json!("Explore");
+        agent["skip_transcript"] = json!(true);
+        let p = task_started_payload(&agent).unwrap();
+        assert_eq!((p["taskType"].clone(), p["subagentType"].clone(), p["skipTranscript"].clone()),
+                   (json!("local_agent"), json!("Explore"), json!(true)));
+    }
+
+    #[test]
+    fn a_start_without_both_ids_tells_the_page_nothing() {
+        for missing in ["task_id", "tool_use_id"] {
+            let mut e = foreground_ping();
+            e.as_object_mut().unwrap().remove(missing);
+            assert_eq!(task_started_payload(&e), None, "{missing}");
+        }
+    }
+
+    #[test]
+    fn a_command_sent_to_the_background_or_ended_is_passed_on() {
+        let bg = json!({"type":"system","subtype":"task_updated","task_id":"buc542qet","patch":{"is_backgrounded":true}});
+        assert_eq!(task_updated_payload(&bg),
+                   Some(json!({"kind":"taskUpdated","taskId":"buc542qet","isBackgrounded":true,"status":null})));
+        let ended = json!({"type":"system","subtype":"task_updated","task_id":"buc542qet",
+                           "patch":{"status":"completed","end_time":1796147030970u64}});
+        assert_eq!(task_updated_payload(&ended),
+                   Some(json!({"kind":"taskUpdated","taskId":"buc542qet","isBackgrounded":null,"status":"completed"})));
+    }
+
+    #[test]
+    fn any_other_update_tells_the_page_nothing() {
+        for e in [
+            json!({"type":"system","subtype":"task_updated","task_id":"b1","patch":{"description":"x"}}),
+            json!({"type":"system","subtype":"task_updated","task_id":"b1"}),
+            json!({"type":"system","subtype":"task_updated","task_id":"","patch":{"is_backgrounded":true}}),
+            json!({"type":"system","subtype":"task_updated","patch":{"status":"completed"}}),
+        ] {
+            assert_eq!(task_updated_payload(&e), None, "{e}");
+        }
+    }
+
+    #[test]
+    fn a_retry_gives_the_attempt_and_the_wait() {
+        let e = json!({"type":"system","subtype":"api_retry","attempt":2,"max_retries":10,"retry_delay_ms":5000,
+                       "error_status":529,"parent_tool_use_id":null});
+        assert_eq!(parsed(retry_notice_json(&e)),
+                   Some(json!({"kind":"retry","attempt":2,"maxRetries":10,"delayMs":5000,"subagent":false})));
+        let mut sub = e.clone();
+        sub["parent_tool_use_id"] = json!("toolu_9");
+        assert_eq!(parsed(retry_notice_json(&sub)).unwrap()["subagent"], json!(true));
+    }
+
+    #[test]
+    fn a_retry_without_its_numbers_is_left_out() {
+        for missing in ["attempt", "max_retries", "retry_delay_ms"] {
+            let mut e = json!({"type":"system","subtype":"api_retry","attempt":1,"max_retries":10,"retry_delay_ms":500});
+            e.as_object_mut().unwrap().remove(missing);
+            assert_eq!(retry_notice_json(&e), None, "{missing}");
+        }
+    }
+
+    #[test]
+    fn a_fallback_is_the_clis_own_words_and_a_warning_when_the_model_could_not_be_used() {
+        let e = json!({"type":"system","subtype":"model_fallback","trigger":"model_not_found",
+                       "fallback_model":"claude-sonnet-5-5","content":"  Opus 9 is not available; using Sonnet 5.5.  "});
+        assert_eq!(parsed(fallback_notice_json(&e)),
+                   Some(json!({"kind":"fallback","text":"Opus 9 is not available; using Sonnet 5.5.",
+                               "trigger":"model_not_found","model":"claude-sonnet-5-5","warning":true})));
+        let mut denied = e.clone();
+        denied["trigger"] = json!("permission_denied");
+        assert_eq!(parsed(fallback_notice_json(&denied)).unwrap()["warning"], json!(true));
+        let mut overloaded = e.clone();
+        overloaded["trigger"] = json!("overloaded");
+        assert_eq!(parsed(fallback_notice_json(&overloaded)).unwrap()["warning"], json!(false));
+    }
+
+    #[test]
+    fn a_fallback_with_nothing_to_say_is_left_out() {
+        for content in [json!(""), json!("   "), Value::Null] {
+            let e = json!({"type":"system","subtype":"model_fallback","trigger":"overloaded",
+                           "fallback_model":"claude-sonnet-5-5","content":content});
+            assert_eq!(fallback_notice_json(&e), None, "{content}");
         }
     }
 }

@@ -46,6 +46,11 @@ public class NativeToolBridge implements NativeCore.ToolCallback {
             return McpToolResult.success(toolRegistry.getToolDefinitions().toString())
                     .toJson().toString();
         }
+        // The save hook's request (save_hook.rs), not a tool: never reached through tools/call,
+        // which refuses every name starting with '$'.
+        if (com.anthropic.claudecode.eclipse.tools.SaveBeforeTool.REQUEST.equals(toolName)) {
+            return com.anthropic.claudecode.eclipse.tools.SaveBeforeTool.run(argsJson);
+        }
 
         return execute(toolRegistry.getTool(toolName), toolName, argsJson);
     }

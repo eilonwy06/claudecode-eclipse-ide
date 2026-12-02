@@ -426,6 +426,11 @@ async fn handle_tools_call(
         .cloned()
         .unwrap_or_else(|| json!({}));
     let args_json = tool_args.to_string();
+    // The server's own requests to Java ($listTools, the save hook's) are not tools.
+    if crate::save_hook::is_reserved(&tool_name) {
+        send_error(&sender, &id, -32602, &format!("Unknown tool: {tool_name}"));
+        return;
+    }
     let in_bypass = state
         .confirmed_calls
         .take(&tool_name, &params["_meta"], std::time::Instant::now());
@@ -646,6 +651,19 @@ mod tests {
         assert_eq!(out.len(), 2, "the reply, then the cached selection");
         assert_eq!(out[1].event_type, "message");
         assert_eq!(out[1].data, cached);
+    }
+
+    #[tokio::test]
+    async fn the_servers_own_requests_to_java_cannot_be_called_as_tools() {
+        for name in [crate::save_hook::SAVE_REQUEST, "$listTools"] {
+            let call = json!({"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name": name, "arguments":{}}});
+            let out = replies(state(None), &call.to_string()).await;
+            assert_eq!(out.len(), 1, "{name}");
+            let reply = json_of(&out[0]);
+            assert_eq!(reply["id"], 7);
+            assert!(reply["result"].is_null(), "{name}: {reply}");
+            assert!(reply["error"]["message"].as_str().unwrap().contains("Unknown tool"), "{name}: {reply}");
+        }
     }
 
     /// An initialize request from a client announcing `client_info`.
