@@ -1,6 +1,6 @@
 [package]
 name = "claude-eclipse-core"
-version = "3.2.33"
+version = "3.2.34"
 edition = "2021"
 
 [lib]
