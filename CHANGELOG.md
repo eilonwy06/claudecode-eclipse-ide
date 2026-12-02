@@ -4,7 +4,22 @@ All notable changes to Claude Code for Eclipse are documented here.
 
 ---
 
-## [3.2.33] — 2026-12-01 *(current)*
+## [3.2.34] — 2026-12-02 *(current)*
+
+### Added
+- A running command shows its output on its card while it runs, with **Run in background** to move it to the Agent map.
+- **Automatically save files before Claude reads or writes them.** (Preferences › Claude Code, on by default): saves a file's unsaved changes before Claude uses it, in both views.
+- **Send Selection to Claude Code** and **Add File to Claude Code** in the editor and the Claude Code menu, and **Send to Claude Code** for files and folders in the Project and Package Explorers.
+- **Fix with Claude Code** as a quick fix for errors and warnings (Problems view and Ctrl+1), and on failed tests in the JUnit view.
+- Code blocks in Claude's replies are coloured.
+
+### Changed
+- While a request is retried, the working line counts down to the next attempt.
+- A note says when another model answers in place of the one picked, and the status bar names it when the picked one could not be used.
+
+---
+
+## [3.2.33] — 2026-12-01
 
 ### Added
 - `closeEditor` tool: Claude closes a file's editor tabs. A file with unsaved changes stays open.
