@@ -281,7 +281,7 @@ dependencies = [
 
 [[package]]
 name = "claude-eclipse-core"
-version = "3.2.34"
+version = "3.3.0"
 dependencies = [
  "axum",
  "base64",

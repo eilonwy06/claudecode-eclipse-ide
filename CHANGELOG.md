@@ -4,7 +4,18 @@ All notable changes to Claude Code for Eclipse are documented here.
 
 ---
 
-## [3.2.34] — 2026-12-02 *(current)*
+## [3.3.0] — 2026-12-05 *(current)*
+
+### Added
+- **New Look** (Preferences › Claude Code): an optional layout for the Claude Code view. It moves the model into the message box, names tool results ("3 lines", "Found 2 files", "+2 −1"), words Focus view folds by what they did, shows MCP results as rows, stacks banners over the message box, and has a moon peeking over the message box. This emulates Claude Code for VS Code's new look.
+- In the New Look, a message sent while Claude works shows as **Queued**, with **Remove from queue**, **Edit** and **Send now**.
+- In the New Look, the **+n −n** button shows what the conversation has changed and opens every file's diff in the new **Session changes** view, with Go to Previous/Next Change and Collapse/Expand All Diffs. This is a read-only view.
+- **Enable focus view by default** (Preferences › Claude Code), and **Toggle Focus View** (`Ctrl+Alt+F`).
+- Claude Code's offer to autocompact sooner shows as a banner over the message box.
+
+---
+
+## [3.2.34] — 2026-12-02
 
 ### Added
 - A running command shows its output on its card while it runs, with **Run in background** to move it to the Agent map.
