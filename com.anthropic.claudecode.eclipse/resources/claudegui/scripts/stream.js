@@ -22,7 +22,10 @@ window.onStreamText    = (tabId, text) => withTab(tabId, (t) => { dropResumeNote
 /* Turn over → the CLI has written this turn's user line, so the bubble sent a
    moment ago can finally learn which transcript line it owns (its hover actions
    stay hidden until then). */
-const streamEnded = (tabId) => withTab(tabId, (t) => { t.compacting = false; clearRetryStatus(t); liveStopAll(t); hideWorking(); endAssistant(); setStreaming(false); backfillMessageIds(t); if (typeof refreshReplies === 'function') refreshReplies(t); refreshTabTitle(t); });
+const streamEnded = (tabId) => withTab(tabId, (t) => { t.compacting = false; clearRetryStatus(t); liveStopAll(t); hideWorking(); endAssistant(); setStreaming(false); backfillMessageIds(t); if (typeof refreshReplies === 'function') refreshReplies(t); refreshTabTitle(t);
+  if (typeof requestChanges === 'function') requestChanges(t);      // the "+12 −3" button (changes.js)
+  if (typeof readCompactPoint === 'function') readCompactPoint(t);  // an autocompact offer (autocompact.js)
+});
 /* A turn that Stop ended reports its end like any other, and by then everything of it is being
    dropped (withTab). A message queued behind it is not: the CLI runs it as the next turn once the
    stopped one is over, so that is where the guard comes off, and the turn that follows is shown. */
@@ -36,6 +39,7 @@ window.onToolEnd       = (tabId, j) => withTab(tabId, (t) => {
   // A running command's live output gives way to its result (livetools.js).
   try { const r = JSON.parse(j); if (r && r.id) liveResultArrived(t, r.id); } catch (e) {}
   applyToolResult(j); startTurnAfterQueuedSend(t);
+  if (typeof requestChanges === 'function' && t === activeTab()) requestChanges(t);
 });
 /* A running subagent's own current step (chat.rs never gives its OWN tool calls a
    top-level onToolStart — that would interleave a bogus line into the main
@@ -49,7 +53,7 @@ window.onSystemMessage = () => {};   /* backend system/init noise — ignored */
 window.onNotice        = (tabId, m) => withTab(tabId, (t) => addSystemTo(t, 'ⓘ ' + m));
 window.onError         = (tabId, m) => withTab(tabId, (t) => { hideWorking(); endAssistant(); setStreaming(false); addSystem('⚠ ' + augmentError(m)); if (typeof refreshReplies === 'function') refreshReplies(t); });
 window.onStatusUpdate  = () => {};
-window.onSessionId     = (tabId, id) => { const t = tabById(tabId); if (t && id) { t.sessionId = id; persistTabPrefs(t); } };
+window.onSessionId     = (tabId, id) => { const t = tabById(tabId); if (t && id) { t.sessionId = id; persistTabPrefs(t); if (typeof requestChanges === 'function' && t === activeTab()) requestChanges(t); } };
 
 /* Compaction lifecycle from the CLI (manual /compact or auto-compact), phases:
    compacting → (failed | boundary → summary). While compacting the working gerund
@@ -85,6 +89,7 @@ window.onCompact = (tabId, json) => withTab(tabId, (t) => {
     compactionOver(t);
   } else if (info.phase === 'boundary') {
     noteCacheCompacted(t);
+    if (typeof compactPointMoved === 'function') compactPointMoved(t);
     const freed = Math.max(0, (info.preTokens || 0) - (info.postTokens || 0));
     // An automatic compaction comes in the middle of a turn. What Claude writes after it
     // belongs under its line, as a reload shows it — not in the turn above, which is
@@ -449,10 +454,18 @@ function startFreshTurn() {
    without that, the turn that was open above the bubble keeps taking everything and the
    bubble stays stuck at the bottom. A turn that ends first takes the message as the next
    turn, which opens below the bubble by itself. */
-function noteQueuedSend(t) { if (t) t.queuedSends = (t.queuedSends || 0) + 1; }
+function noteQueuedSend(t) {
+  if (!t) return;
+  t.queuedSends = (t.queuedSends || 0) + 1;
+  // The message just added waits for the turn to end: the new look marks it "Queued" (look.css).
+  const msgs = t.pane ? t.pane.querySelectorAll('.turn > .user-msg') : [];
+  const last = msgs.length ? msgs[msgs.length - 1].parentElement : null;
+  if (last) last.classList.add('queued-msg');
+}
 function startTurnAfterQueuedSend(t) {
   if (!t || !t.queuedSends) return;
   t.queuedSends = 0;
+  if (t.pane) t.pane.querySelectorAll('.turn.queued-msg').forEach(el => el.classList.remove('queued-msg'));
   startFreshTurn();
 }
 

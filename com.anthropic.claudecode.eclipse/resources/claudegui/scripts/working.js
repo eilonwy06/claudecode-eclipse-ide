@@ -16,18 +16,18 @@ const GERUNDS = [
   'Generating','Gesticulating','Germinating','Gerrymandering','Gibbergaberring','Gitifying','Glazing','Gooning','Gravitating','Grooving',
   'Gusting','Gyatting','Harmonizing','Hashing','Hatching','Herding','Honing','Honking','Hullaballooing','Hyperspacing','Hypnotizing',
   'Hyperenthusiasticating','Ideating','Imagining','Improvising','Incubating','Inferring','Infusing','Inheriting','Intellectualizing',
-  'Ionizing','Jitterbugging','Journaling','Julienning','Kneading','Leavening','Levitating','Lollygagging','Looksmaxxing',
+  'Ionizing','Jitterbugging','Journaling','Julienning','Kerfuffling','Kneading','Leavening','Levitating','Lollygagging','Looksmaxxing',
   'Malding','Manifesting','Marinating','Meandering','Meowing','Metamorphosing','Mewing','Misting','Moonwalking',
   'Moseying','Mulling','Mustering','Musing','Nebulizing','Nesting','Newspapering','Noodling',
-  'Nucleating','Orbiting','Orchestrating','Osmosing','Perambulating','Percolating','Perplexing','Perusing','Picturing',
-  'Philosophising','Photosynthesizing','Poggering','Pollinating','Polymorphing','Pondering','Pontificating','Pouncing','Precipitating','Prestidigitating',
+  'Nucleating','Onioning','Orbiting','Orchestrating','Osmosing','Perambulating','Percolating','Perplexing','Perusing','Picturing',
+  'Philosophising','Philosophizing','Photosynthesizing','Poggering','Polishing','Pollinating','Polymorphing','Pondering','Pontificating','Pouncing','Precipitating','Prestidigitating',
   'Processing','Proofing','Propagating','Puttering','Puzzling','Quantumizing','Razzle-dazzling','Razzmatazzing',
   'Ratiocinating','Reckoning','Recombobulating','Reticulating','Rizzing','Rizzmastering','Roosting','Ruminating','Sautéing','Scampering',
   'Schlepping','Scurrying','Seasoning','Shenaniganing','Shimmying','Sifting','Sigmaing','Simmering','Skedaddling','Sketching',
   'Skibidirizzing','Skitterscattering','Skylarking','Slithering','Smooshing','Sock-hopping','Sous-viding','Spelunking','Spinning',
   'Sprouting','Stewing','Sublimating','Susurrating','Swirling','Swooping','Symbioting','Synthesizing','Tempering',
   'Thinking','Thundering','Tinkering','Tomfoolering','Topsy-turvying','Transfiguring','Transmogrifying','Transmuting','Triangulating','Twisting',
-  'Undulating','Unfurling','Unravelling','Untangling','Vibecoding','Vibing','Vulcanizing','Waddling','Wandering','Warping','Weighing','Whatchamacalliting',
+  'Undulating','Unfurling','Unraveling','Unravelling','Untangling','Vibecoding','Vibing','Vulcanizing','Waddling','Wandering','Warping','Weighing','Whatchamacalliting',
   'Whirlpooling','Whirring','Whisking','Wibbling','Wewertsing','Woolgathering','Working','Wrangling','Xanthating','Xeriscaping','Xylographing','Zambasdting',
   'Zesting','Zigzagging','Zooming'
 ];
@@ -49,7 +49,8 @@ const GERUNDS = [
    enforces it so a word can't quietly acquire a second owner. */
 const VERB_SETS = {
   deprecated: [
-    'Accomplishing','Actioning','Actualizing','Doing','Effecting','Processing'
+    'Accomplishing','Actioning','Actualizing','Doing','Effecting','Processing',
+    'Canoodling','Channelling','Musing','Philosophising','Unravelling'
   ],
   pack1: [
     'Absquatulating','Abstracting','Brainstorming','Chock-a-blocking','Compartmentalizing',
@@ -64,6 +65,9 @@ const VERB_SETS = {
     'Fathoming','Triangulating','Picturing','Figuring','Weighing','Honing','Sifting',
     'Untangling','Reckoning','Caramelizing onions','Basking'
   ],
+  pack3: [
+    'Kerfuffling','Onioning','Philosophizing','Polishing','Unraveling'
+  ],
   dank: [
     'Brainrotting','Wewertsing','Fanum taxing','Gooning','Malding','Mewing','Rizzing',
     'Rizzmastering','Skibidirizzing','Zambasdting','Aura farming','Looksmaxxing','Sigmaing',
@@ -74,7 +78,7 @@ const VERB_SETS = {
 /* Mirrors the preference defaults in ClaudePreferenceInitializer, so the rotation is
    already correct in the window before the first onSpinnerVerbs push arrives — and
    stays correct if one never does (an older host that doesn't send it). */
-let verbSetsEnabled = { deprecated: true, pack1: true, pack2: true, dank: false, vibecoder: false };
+let verbSetsEnabled = { deprecated: true, pack1: true, pack2: true, pack3: true, dank: false, vibecoder: false };
 /* The user's own spinnerVerbs from ~/.claude/settings.json, sent alongside the categories
    when "Use custom spinner verbs" is on. No default worth mirroring here — the host reads
    that file, so before the first push we simply have none. */
@@ -97,7 +101,7 @@ function activeGerunds() {
   return pool;
 }
 /* Preference push from ClaudeGuiView. Rebuilding the pool is not enough: the shuffle
-   is only regenerated when gerundIdx wraps, and the hold grows a second per cycle, so
+   is only regenerated when gerundIdx wraps, so
    a stale shuffle would keep serving switched-off words for the rest of the session.
    Reshuffle and rewind the index. A gerund mid-morph is left alone — the next cycle
    picks from the new pool. */
@@ -137,14 +141,21 @@ setInterval(() => {
 }, 180);
 
 let workingEl = null, workingGerund = '', lastTokens = 0;
-let gerundCycleTimer = null, gerundTypeTimer = null, gerundIdx = 0, gerundHold = 0;
-const GERUND_HOLD_START = 5000;   // first gerund holds 5s, then 6s, 7s, 8s, 9s…
-const GERUND_HOLD_STEP = 1000;
+let gerundCycleTimer = null, gerundTypeTimer = null, gerundIdx = 0, gerundStep = 0;
+/* How long each gerund holds, as the extension times its spinner: the first change after 2s,
+   the next after 3s, then every 5s. Counted from the start again each time the indicator is
+   shown (gerundStep = 0). While Claude is thinking the word stays as it is: the holds still
+   run out, but no new word is put up until the thinking is over. */
+const GERUND_HOLDS = [2000, 3000, 5000];
 const GERUND_TYPE_SPEED = 45;
-// Schedule the next cycle, growing the hold by 1s each time.
 function scheduleGerund() {
-  gerundCycleTimer = setTimeout(() => { cycleGerund(); scheduleGerund(); }, gerundHold);
-  gerundHold += GERUND_HOLD_STEP;
+  const hold = GERUND_HOLDS[Math.min(gerundStep, GERUND_HOLDS.length - 1)];
+  gerundStep++;
+  gerundCycleTimer = setTimeout(() => { if (!thinkingNow()) cycleGerund(); scheduleGerund(); }, hold);
+}
+/** Whether the conversation the indicator belongs to is in a thinking block right now. */
+function thinkingNow() {
+  return !!(curThink && curThink.classList.contains('live'));
 }
 function renderThinkLabel() {
   if (!curThink) return;
@@ -230,7 +241,7 @@ function showWorking() {
   // Not scrollBottom() — that reparents workingEl, which we have just appended.
   autoScroll();
   const el = workingEl.querySelector('.gerund');
-  gerundHold = GERUND_HOLD_START;
+  gerundStep = 0;
   morphGerund('', workingGerund, el, pinned ? null : () => { scheduleGerund(); });
 }
 /* Compaction is over, and the turn it came in the middle of may not be: an automatic one
@@ -252,7 +263,7 @@ function unpinCompactingGerund(t) {
   const prev = workingGerund;
   gerundIdx = Math.max(0, shuffledGerunds.indexOf(next));
   workingGerund = next;
-  gerundHold = GERUND_HOLD_START;
+  gerundStep = 0;
   morphGerund(prev, workingGerund, el, () => { scheduleGerund(); });
 }
 /* The "Establishing connection" indicator, in the tab that is CONNECTING —
@@ -358,7 +369,7 @@ function releaseRetryText(t) {
   const next = shuffledGerunds[Math.floor(Math.random() * shuffledGerunds.length)];
   gerundIdx = Math.max(0, shuffledGerunds.indexOf(next));
   workingGerund = next;
-  gerundHold = GERUND_HOLD_START;
+  gerundStep = 0;
   morphGerund('', workingGerund, el, () => { scheduleGerund(); });
 }
 /* Remove every indicator in a pane, handle or no handle. `workingEl` is swapped

@@ -53,6 +53,7 @@ function renderBottomCard() {
     messagesEl.style.paddingBottom = '';
     composer.style.display = '';
   }
+  if (typeof updateLookMascot === 'function') requestAnimationFrame(updateLookMascot);
 }
 /** @param {Tab} owner the tab whose OWN card is being cleared — never inferred
  *  from rtab/activeTab, so dismissing tab A's card can never touch tab B's. */

@@ -104,6 +104,15 @@ fn allowed(request: &serde_json::Value) -> bool {
         "get_task_output" => shaped(request, &[("task_id", |id| id.as_str().is_some_and(|id| !id.is_empty()))]),
         // Run in background on a running command's card: that call, and nothing beside it.
         "background_tasks" => shaped(request, &[("tool_use_id", |id| id.as_str().is_some_and(|id| !id.is_empty()))]),
+        // A message sent while Claude works, taken back from the queue (its Delete and Edit):
+        // that message, and nothing beside it.
+        "cancel_async_message" => shaped(request, &[("message_uuid", |id| id.as_str().is_some_and(|id| !id.is_empty()))]),
+        // Its Send now: the turn under way stops and that message starts. Only this form of
+        // interrupt; a plain one (the Stop button) goes its own way.
+        "interrupt" => shaped(request, &[
+            ("send_now", |v| v.as_bool() == Some(true)),
+            ("message_uuid", |id| id.as_str().is_some_and(|id| !id.is_empty())),
+        ]),
         _ => false,
     }
 }
@@ -795,6 +804,34 @@ mod tests {
             json!({"subtype":"background_tasks","tool_use_id":""}),
             json!({"subtype":"background_tasks","tool_use_id":7}),
             json!({"subtype":"background_tasks","tool_use_id":"toolu_1","task_id":"b1"}),
+        ] {
+            assert!(!sendable(refused.clone()), "{refused}");
+        }
+    }
+
+    #[test]
+    fn a_queued_message_is_taken_back_by_its_uuid_alone() {
+        assert!(sendable(json!({"subtype":"cancel_async_message","message_uuid":"8376cdbb-3a40-48d2-b1ce-0195061461a4"})));
+        for refused in [
+            json!({"subtype":"cancel_async_message"}),
+            json!({"subtype":"cancel_async_message","message_uuid":""}),
+            json!({"subtype":"cancel_async_message","message_uuid":7}),
+            json!({"subtype":"cancel_async_message","message_uuid":"u1","cancel_all":true}),
+        ] {
+            assert!(!sendable(refused.clone()), "{refused}");
+        }
+    }
+
+    #[test]
+    fn only_send_now_of_one_queued_message_may_interrupt() {
+        assert!(sendable(json!({"subtype":"interrupt","send_now":true,"message_uuid":"ead72d1c-af32-4996-bfab-bca0fe08f2dd"})));
+        for refused in [
+            // A bare interrupt is the Stop button's, which the page does not send this way.
+            json!({"subtype":"interrupt"}),
+            json!({"subtype":"interrupt","send_now":false,"message_uuid":"u1"}),
+            json!({"subtype":"interrupt","send_now":true}),
+            json!({"subtype":"interrupt","send_now":true,"message_uuid":""}),
+            json!({"subtype":"interrupt","send_now":true,"message_uuid":"u1","cancel_queued":true}),
         ] {
             assert!(!sendable(refused.clone()), "{refused}");
         }

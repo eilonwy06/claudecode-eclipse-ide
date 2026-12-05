@@ -189,7 +189,10 @@ function updatePinnedPrompt() {
   let changed = false;
   turns.forEach(turn => {
     const on = turn === active;
-    if (turn.classList.contains('pinned-prompt') !== on) { turn.classList.toggle('pinned-prompt', on); changed = true; }
+    if (turn.classList.contains('pinned-prompt') !== on) {
+      turn.classList.toggle('pinned-prompt', on); changed = true;
+      if (on && typeof lookPinnedChanged === 'function') lookPinnedChanged(turn);   // the new look's ⌄
+    }
   });
   return changed;
 }
@@ -414,7 +417,12 @@ function ensureTurn() {
 // Mark every .a-item that has a following .a-item so a connector line is drawn.
 function relinkTurn(turn) {
   if (!turn) return;
-  const items = turn.querySelectorAll(':scope > .a-item');
+  // A step a Focus view fold keeps out of sight is not there to link to (cmdmenu.js).
+  const items = [];
+  turn.querySelectorAll(':scope > .a-item').forEach(el => {
+    if (typeof isFoldHidden === 'function' && isFoldHidden(el)) el.classList.remove('linked');
+    else items.push(el);
+  });
   items.forEach((el, i) => el.classList.toggle('linked', i < items.length - 1));
 }
 /* Simple per-chunk render: accumulate text and re-render the whole body each chunk.
@@ -1047,6 +1055,12 @@ function applyAgentActivity(json, t) {
     if (typeof applyAgentPermission === 'function') applyAgentPermission(info, t || activeTab());
     return;
   }
+  // One of the messages sent while Claude worked: sent under its uuid, then queued, started,
+  // done or taken back (look.js's queued rows).
+  if (info && info.kind === 'queuedMessage') {
+    if (typeof onQueuedMessage === 'function') onQueuedMessage(t || activeTab(), info);
+    return;
+  }
   // A task sent to the background or ended (livetools.js): named by its task id, not a call's.
   if (info && info.kind === 'taskUpdated') {
     if (typeof liveTaskUpdated === 'function') liveTaskUpdated(t || activeTab(), info);
@@ -1201,6 +1215,10 @@ function makeToolLine(name, input, status, errorText, root, resultText, hasAgent
   const detail = detailFields.find(v => typeof v === 'string' && v) || '';
   const line = document.createElement('div'); line.className = 'a-item tool-line';
   line.dataset.tname = key;   // looked up again in applyToolResult to decide how to render OUT
+  // What the new look's fold line counts (cmdmenu.js's foldSummary): the file a call is about
+  // and how many questions it asks.
+  if (path) line.dataset.target = path;
+  if (Array.isArray(input.questions)) line.dataset.qcount = String(input.questions.length);
   line.dataset.tpath = path;  // the search target: names the file for result rows that carry no path of their own
   // Only a Grep printing matched LINES has context rows and bare rows; its file listings,
   // and every other result-list tool, print names that must not be read as either.
@@ -1218,6 +1236,7 @@ function makeToolLine(name, input, status, errorText, root, resultText, hasAgent
     const tag = document.createElement('span'); tag.className = 'tmcp'; tag.textContent = server + ' \u203a';
     tag.title = 'MCP server: ' + server;
     line.querySelector('.tname').before(tag, document.createTextNode(' '));
+    if (typeof lookMcpLine === 'function') lookMcpLine(line, server, name);   // the new look's "Eclipse MCP · run as"
   }
   // Multi-line detail (or any command/script, see hasCommand/hasScript) gets ONLY the boxed
   // IN below, never also the inline one-liner — the two used to both render for the same
@@ -1407,9 +1426,8 @@ function applyToolResult(payload) {
   if (line.classList.contains('pending')) return;
   const dot = line.querySelector('.dot');
   if (dot) dot.className = info.isError ? 'dot red' : 'dot done';
-  // Focus view's summary shows the running tool's own name in place of "N tool calls"
-  // while it's in flight (below) — this result is what flips it back, and the next
-  // tool to start won't exist yet for a while if this was the turn's last one.
+  // Focus view's fold line names the running tool ("Running Bash…") until this result turns
+  // the dot (cmdmenu.js reads it), and then counts it among the run's calls.
   // The dot's class (just set above) already reflects the outcome — agents.js reads that
   // straight off the DOM, so this is just a poke to re-render if the popup is open.
   if (AGENT_KEYS.has(line.dataset.tname)) {
@@ -1428,6 +1446,7 @@ function applyToolResult(payload) {
   }
   if (info.isError) setToolError(line, info.text);
   else renderToolOutput(line, line.dataset.tname || '', info.text);
+  if (typeof lookToolSummary === 'function') lookToolSummary(line, info.text, !!info.isError);
   settleCards(line);
   // The result lands on a line addToolLine already scrolled to, so without this the view
   // stopped at the tool line and only caught up when the NEXT tool started. Growth after
@@ -1525,6 +1544,9 @@ function buildToolDiff(name, input, startMode) {
   if (!rows || !rows.length) return null;
   rows.forEach(r => { if (r[0] === 'add') added++; else if (r[0] === 'del') removed++; });
   const block = newCard(document.createElement('div'), startMode); block.className = 'code-block edit';
+  // The lines this edit added and removed, as the new look's fold line adds them up (cmdmenu.js).
+  block.dataset.adds = String(rows.filter(r => r[0] === 'add').length);
+  block.dataset.dels = String(rows.filter(r => r[0] === 'del').length);
   const pre = document.createElement('pre');
   // A hard DOM-size safety ceiling for pathological diffs (thousands of rows) — NOT the
   // normal "don't show too much" cap, which is now the real CSS/measured one
@@ -1639,6 +1661,7 @@ function finalizeThink() {
     const secs = Math.max(1, Math.round((Date.now() - (thinkStart || Date.now())) / 1000));
     const lbl = curThink.querySelector('.think-label');
     if (lbl) lbl.textContent = 'Thought for ' + secs + 's';
+    curThink.dataset.thinkMs = String(Date.now() - (thinkStart || Date.now()));   // what a Focus view fold adds up
     curThink.classList.remove('live');
     stepStart = Date.now();   // the next step starts where this one ended
   }

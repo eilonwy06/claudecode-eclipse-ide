@@ -44,6 +44,16 @@
             category="com.anthropic.claudecode.eclipse.category"
             allowMultiple="false"
             restorable="true"/>
+      <!-- A conversation's changes, opened from the "+12 −3" button above the Claude Code
+           view's composer. Not restorable: it shows the conversation it was opened for. -->
+      <view
+            id="com.anthropic.claudecode.eclipse.ui.ClaudeChangesView"
+            name="Session changes"
+            icon="icons/changes-16.png"
+            class="com.anthropic.claudecode.eclipse.ui.ClaudeChangesView"
+            category="com.anthropic.claudecode.eclipse.category"
+            allowMultiple="false"
+            restorable="false"/>
    </extension>
 
    <!-- Commands -->
@@ -95,6 +105,11 @@
             id="com.anthropic.claudecode.eclipse.commands.findInConversation"
             name="Find in Conversation"
             description="Search the active Claude Code conversation"
+            categoryId="com.anthropic.claudecode.eclipse.commands.category"/>
+      <command
+            id="com.anthropic.claudecode.eclipse.commands.toggleFocusView"
+            name="Toggle Focus View"
+            description="Show only your prompts and Claude's responses"
             categoryId="com.anthropic.claudecode.eclipse.commands.category"/>
       <command
             id="com.anthropic.claudecode.eclipse.commands.reopenClosedSession"
@@ -202,6 +217,9 @@
             commandId="com.anthropic.claudecode.eclipse.commands.findInConversation"
             class="com.anthropic.claudecode.eclipse.ui.handlers.FindInConversationHandler"/>
       <handler
+            commandId="com.anthropic.claudecode.eclipse.commands.toggleFocusView"
+            class="com.anthropic.claudecode.eclipse.ui.handlers.ToggleFocusViewHandler"/>
+      <handler
             commandId="com.anthropic.claudecode.eclipse.commands.reopenClosedSession"
             class="com.anthropic.claudecode.eclipse.ui.handlers.ReopenClosedSessionHandler"/>
       <handler
@@ -307,6 +325,13 @@
             schemeId="org.eclipse.ui.defaultAcceleratorConfiguration"
             contextId="com.anthropic.claudecode.eclipse.contexts.guiViewFocus"
             sequence="M1+M2+M3+R"/>
+      <!-- The VS Code extension's own key for Toggle Focus View. Same scoping and scheme
+           inheritance as Find in Conversation: only while the Claude Code view is active. -->
+      <key
+            commandId="com.anthropic.claudecode.eclipse.commands.toggleFocusView"
+            schemeId="org.eclipse.ui.defaultAcceleratorConfiguration"
+            contextId="com.anthropic.claudecode.eclipse.contexts.guiViewFocus"
+            sequence="M1+M3+F"/>
    </extension>
 
    <!-- Menus and Toolbar -->
@@ -551,6 +576,10 @@
       <activityPatternBinding
             activityId="com.anthropic.claudecode.eclipse.activity.codeView"
             isEqualityPattern="true"
+            pattern="com.anthropic.claudecode.eclipse/com.anthropic.claudecode.eclipse.ui.ClaudeChangesView"/>
+      <activityPatternBinding
+            activityId="com.anthropic.claudecode.eclipse.activity.codeView"
+            isEqualityPattern="true"
             pattern="com.anthropic.claudecode.eclipse/com.anthropic.claudecode.eclipse.commands.toggleGui"/>
       <activityPatternBinding
             activityId="com.anthropic.claudecode.eclipse.activity.codeView"
@@ -564,6 +593,10 @@
             activityId="com.anthropic.claudecode.eclipse.activity.codeView"
             isEqualityPattern="true"
             pattern="com.anthropic.claudecode.eclipse/com.anthropic.claudecode.eclipse.commands.findInConversation"/>
+      <activityPatternBinding
+            activityId="com.anthropic.claudecode.eclipse.activity.codeView"
+            isEqualityPattern="true"
+            pattern="com.anthropic.claudecode.eclipse/com.anthropic.claudecode.eclipse.commands.toggleFocusView"/>
       <activityPatternBinding
             activityId="com.anthropic.claudecode.eclipse.activity.codeView"
             isEqualityPattern="true"

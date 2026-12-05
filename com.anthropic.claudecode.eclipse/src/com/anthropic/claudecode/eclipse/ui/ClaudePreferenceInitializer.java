@@ -32,6 +32,8 @@ public class ClaudePreferenceInitializer extends AbstractPreferenceInitializer {
         store.setDefault(Constants.PREF_THINKING_DEFAULT, true);
         store.setDefault(Constants.PREF_TERMINAL_ONLY, false);
         store.setDefault(Constants.PREF_TERMINAL_MCP_TOOLS, true);
+        store.setDefault(Constants.PREF_FOCUS_VIEW_DEFAULT, false);
+        store.setDefault(Constants.PREF_GUI_LOOK, Constants.LOOK_AUTO);
         store.setDefault(Constants.PREF_DICTATION_ENABLED, true);
         store.setDefault(Constants.PREF_DICTATION_MACOS, false);
         store.setDefault(Constants.PREF_EDITABLE_PERMISSION_CARDS, false);
@@ -80,6 +82,7 @@ public class ClaudePreferenceInitializer extends AbstractPreferenceInitializer {
         store.setDefault(Constants.PREF_SPINNER_DEPRECATED, true);
         store.setDefault(Constants.PREF_SPINNER_PACK_ONE, true);
         store.setDefault(Constants.PREF_SPINNER_PACK_TWO, true);
+        store.setDefault(Constants.PREF_SPINNER_PACK_THREE, true);
         store.setDefault(Constants.PREF_SPINNER_DANK, false);
         store.setDefault(Constants.PREF_SPINNER_VIBECODER, false);
         store.setDefault(Constants.PREF_SPINNER_CUSTOM, true);

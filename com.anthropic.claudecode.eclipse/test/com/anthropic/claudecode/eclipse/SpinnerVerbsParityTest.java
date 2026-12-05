@@ -39,7 +39,7 @@ class SpinnerVerbsParityTest {
 	void unclaimedMatchesWorkingJs() throws IOException {
 		String src = source();
 		Set<String> categorised = new HashSet<>();
-		for (String key : List.of("deprecated", "pack1", "pack2", "dank", "vibecoder")) {
+		for (String key : List.of("deprecated", "pack1", "pack2", "pack3", "dank", "vibecoder")) {
 			categorised.addAll(category(src, key));
 		}
 		List<String> expected = new ArrayList<>();
@@ -55,6 +55,7 @@ class SpinnerVerbsParityTest {
 		assertSameWords("deprecated", category(src, "deprecated"), SpinnerVerbs.DEPRECATED);
 		assertSameWords("pack1", category(src, "pack1"), SpinnerVerbs.PACK_ONE);
 		assertSameWords("pack2", category(src, "pack2"), SpinnerVerbs.PACK_TWO);
+		assertSameWords("pack3", category(src, "pack3"), SpinnerVerbs.PACK_THREE);
 		assertSameWords("dank", category(src, "dank"), SpinnerVerbs.DANK);
 		assertSameWords("vibecoder", category(src, "vibecoder"), SpinnerVerbs.VIBECODER);
 	}
@@ -64,7 +65,7 @@ class SpinnerVerbsParityTest {
 	void everyCategorisedWordIsInTheMasterList() throws IOException {
 		String src = source();
 		Set<String> master = new HashSet<>(gerunds(src));
-		for (String key : List.of("deprecated", "pack1", "pack2", "dank", "vibecoder")) {
+		for (String key : List.of("deprecated", "pack1", "pack2", "pack3", "dank", "vibecoder")) {
 			for (String w : category(src, key)) {
 				assertTrue(master.contains(w), key + " names '" + w + "', which is not in GERUNDS");
 			}
@@ -76,7 +77,7 @@ class SpinnerVerbsParityTest {
 	void categoriesArePairwiseDisjoint() throws IOException {
 		String src = source();
 		Set<String> seen = new HashSet<>();
-		for (String key : List.of("deprecated", "pack1", "pack2", "dank", "vibecoder")) {
+		for (String key : List.of("deprecated", "pack1", "pack2", "pack3", "dank", "vibecoder")) {
 			for (String w : category(src, key)) {
 				assertTrue(seen.add(w), "'" + w + "' belongs to more than one category");
 			}

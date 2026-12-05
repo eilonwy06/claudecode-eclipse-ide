@@ -169,12 +169,24 @@
 .sys-action { margin-left: 8px; color: var(--link); cursor: pointer; }
 .sys-action:hover { text-decoration: underline; }
 
-/* Focus view: a run of tool calls is one line until it is opened; thinking is put away. */
-#app.focus-view .turn > .tool-line:not(.fold-open), #app.focus-view .turn > .a-item.think { display: none; }
-.tool-fold { cursor: pointer; color: var(--fg-dim); font-size: calc(var(--view-font-size, 13px) - 0.5px); }
-.tool-fold:hover { color: var(--fg); }
-.tool-fold .tf-chev { margin-left: 4px; display: inline-flex; vertical-align: middle; transform: rotate(-90deg); transition: transform .1s; }
-.tool-fold.open .tf-chev { transform: none; }
+/* Focus view (cmdmenu.js): a run of steps is one line until it is opened, as the extension
+   draws it. While the run goes, its words pulse and the calls so far sit beside them, bold and
+   faint; the chevron points down while shut and up while open, as on its "Collapse" line. */
+#app.focus-view .turn > .fold-member:not(.fold-open) { display: none; }
+.tool-fold, .tool-fold-end { cursor: pointer; user-select: none; display: flex; align-items: center; }
+.tool-fold:hover, .tool-fold-end:hover { opacity: .8; }
+.tool-fold:active, .tool-fold-end:active { opacity: .65; }
+.tool-fold .tf-count { opacity: .5; margin-left: .5em; font-weight: 700; }
+.tool-fold .tf-count:empty, .tool-fold-end .tf-count { display: none; }
+.tool-fold .tf-running { animation: foldpulse 1.6s ease-in-out infinite; }
+@keyframes foldpulse { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+.tool-fold .tf-chev, .tool-fold-end .tf-chev { margin-left: .2em; display: inline-flex; transition: transform .1s; }
+.tool-fold.open .tf-chev, .tool-fold-end .tf-chev { transform: rotate(180deg); }
+.a-item .dot.fold-progress { animation: foldblink 1s linear infinite; }
+@keyframes foldblink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+/* "Run in background" under a shut run whose command is running: no dot of its own. */
+.tool-fold-bg { display: flex; align-items: center; gap: 10px; margin-top: -8px;
+  font-size: calc(var(--view-font-size, 13px) - 2px); }
 
 /* A question with two answers side by side, the one that cannot be taken back in red:
    the MCP servers window's confirm row (.mcp-confirm, .mcp-btn.danger). */

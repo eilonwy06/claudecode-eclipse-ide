@@ -104,6 +104,7 @@ Go to **Window → Show View → Other → Claude Code** and open the views you 
 | `Ctrl+Alt+A` | Add current file to Claude's context |
 | `Esc` | Dismiss the card currently awaiting an answer (`Ctrl+G` on the Emacs scheme) |
 | `Ctrl+F` | Find in Conversation, in the Claude Code view |
+| `Ctrl+Alt+F` | Toggle Focus View, in the Claude Code view |
 | `Ctrl+D` | Start or stop dictation, in the Claude Code view (when speech-to-text is enabled) |
 
 These are also available from the **Claude Code** menu in the menu bar and from the right-click context menu in any text editor. A project's context menu carries **Open Claude Here**, holding **Claude Code** and **Claude Terminal**, and **Show In ▸ Claude Code** opens the selected folder as a directory tab. The **Problems** and **Console** views' context menus carry **Send to Claude Terminal** and **Send to Claude Code**: the selected problems, each as its file at its line with its message, or the selected console text (the caret's line when nothing is selected), put at Claude's prompt to send with your question. **Send Selection to Claude Code** and **Add File to Claude Code** do the same from the editor and the **Claude Code** menu, and **Send to Claude Code** in the Project and Package Explorers mentions the selected files and folders. **Fix with Claude Code** is a quick fix for errors and warnings (the Problems view, and Ctrl+1 in an editor) and is on a failed test's context menu in the JUnit view: it puts the problem, or the test and the start of its trace, into the Claude Code view's message box. Nothing is sent until you send it.
@@ -118,8 +119,9 @@ In the **Claude Code** view:
 - **History** — browse, resume, or delete past conversations
 - **Scroll Lock** — holds your place while Claude writes; a **Jump to latest** button appears while you're held back
 - **Clear** — clears the current conversation's display
+- **Changes** (New Look only; `+12 −3`, an icon in a narrow view, hidden in the narrowest) — how many lines the conversation has added and removed in its folder's files, each file compared with the copy Claude Code kept before Claude first changed it. A click opens the **Session changes** view: every changed file's diff one under another, and the files listed beside them with their status (`A` added, `M` changed, `D` deleted). Click a file in the list to go to its diff, click a file's header to fold it, and double-click to open the file at that line; the **Open File** mark at the right of a file's header opens it at its first change. The view's toolbar has **Go to Previous Change**, **Go to Next Change** and **Collapse All Diffs** / **Expand All Diffs**. Files changed only by shell commands are left out, and files outside the folder, very large files and binary files are not compared
 
-Hovering a message you sent reveals per-message actions: **Fork conversation from here**, **Rewind code to here**, **Fork conversation and rewind code**, and **Delete**, which removes that message from the conversation's history for every Claude Code client reading the project. Slash commands including `/compact`, `/context`, `/mcp`, `/remote-control`, `/rewind` and `/advisor` work from the composer, and a banner offers to run Claude Code's own updater when a newer CLI release is published.
+Hovering a message you sent reveals per-message actions: **Fork conversation from here**, **Rewind code to here**, **Fork conversation and rewind code**, and **Delete**, which removes that message from the conversation's history for every Claude Code client reading the project. Slash commands including `/compact`, `/context`, `/mcp`, `/remote-control`, `/rewind` and `/advisor` work from the composer, and a banner offers to run Claude Code's own updater when a newer CLI release is published. When Claude Code offers a new automatic compaction size, a banner above the message box shows its offer with its choices, which it saves through `/autocompact`.
 
 ### What Claude Can Do in Eclipse
 
@@ -214,6 +216,8 @@ Go to **Window → Preferences → Claude Code** to configure:
 
 | Setting | Default | Description |
 |---|---|---|
+| New Look | Automatic | Try the new look of the Claude Code panel. **On** shows the `+12 −3` changes button in the tab strip; puts the model and effort in the message box (on a row of its own in a narrow view); the time at the end of a reply beside Copy and Bookmark; a command as `$ command` with a **Running** badge while it runs; Focus view folds worded by what they did ("Read 2 files, edited a file +2 −1"); a message sent while Claude works marked **Queued**, with **Remove from queue**, **Edit** (back into the message box) and **Send now** (stops what Claude is doing) on hover; the working line with the seconds and thinking tokens; banners stacked over the message box (the usage-limit one with **Get more usage** and **View usage**, the browser one with **Disconnect**); the Agent map under the header; question cards with an accent edge; and a moon peeking over the message box on an empty conversation and over question cards. **Automatic** uses the look the plug-in shows by default, the classic one. Applies at once |
+| Enable focus view by default | Off | Start the Claude Code view in Focus view: each run of tool calls and thinking folds into one line. The Command menu's Focus view and `Ctrl+Alt+F` switch it while the view is open |
 | Enable Speech-to-text (STT) [Experimental] | On | Dictation in the Claude Code view |
 | Enable Speech-to-text (STT) for Mac [Experimental] | Off | macOS only: dictation there is opt-in |
 | Enable editable commands on permission card | Off | Change a Bash or PowerShell command on its permission card, or a Write or Edit in its diff preview, before you approve it |
@@ -249,7 +253,7 @@ The Claude Terminal's colors and font are under **Colors and Fonts** instead —
 
 | Setting | Default | Description |
 |---|---|---|
-| Working-indicator verb categories | *(varies)* | *deprecated*, *expansion pack one*, *expansion pack two*, *dank*, *vibecoder*, and **Use custom spinner verbs** — see [Custom Working-Indicator Verbs](#custom-working-indicator-verbs) |
+| Working-indicator verb categories | *(varies)* | *deprecated*, *expansion pack one*, *expansion pack two*, *expansion pack three*, *dank*, *vibecoder*, and **Use custom spinner verbs** — see [Custom Working-Indicator Verbs](#custom-working-indicator-verbs) |
 | Debug mode | Off | Shows the Claude IDE Server view, where the plugin writes diagnostic lines |
 
 ### Custom Working-Indicator Verbs

@@ -110,7 +110,12 @@ function syncComposer() {
   send.innerHTML = s ? ICONS.STOP : ICONS.SEND;
   input.placeholder = connecting ? 'Establishing connection…'
                     : disconnecting ? 'Disconnecting…'
-                    : (s ? 'Queue another message…' : 'Message Claude…');
+                    : (s ? 'Queue another message…' : idlePlaceholder());
+}
+/** What the idle message box says: the new look's words (look.js) or the classic one's. */
+function idlePlaceholder() {
+  if (typeof lookIsNew !== 'function' || !lookIsNew()) return 'Message Claude…';
+  return document.body.classList.contains('on-welcome') ? 'Ask Claude to edit' : 'Reply to Claude';
 }
 /* "Prefer the Terminal experience?" — a persistent chrome row (#terminal-tip in
    claudegui.html, right above #input-wrap, same slot as #browser-banner) rather than
@@ -134,6 +139,13 @@ function renderTerminalTip() {
       && !!first.nextElementSibling && first.nextElementSibling.classList.contains('welcome')));
   const showing = welcome && !terminalBannerDismissed;
   el.hidden = !showing;
+  // The new look's moon peeks over the message box while the conversation is empty (look.js).
+  document.body.classList.toggle('on-welcome', welcome);
+  const box = document.getElementById('input');
+  if (box && !(activeTab() && activeTab().streaming) && /^(Message Claude…|Ask Claude to edit|Reply to Claude)$/.test(box.placeholder)) {
+    box.placeholder = idlePlaceholder();
+  }
+  if (typeof updateLookMascot === 'function') updateLookMascot();
 }
 function WELCOME_HTML() {
   // wc-wordmark is a SIBLING before .welcome, not a child of it: .welcome centers its
@@ -143,6 +155,8 @@ function WELCOME_HTML() {
   // the actual top of the pane regardless of how tall the rest of the welcome state is.
   return '<div class="wc-wordmark"><span class="wc-word-ic">' + ICONS.SUNBURST + '</span><span class="wc-word-txt">Claude Code</span></div>'
     + '<div class="welcome">'
+    // The new look's wordmark (look.css), in the middle of the welcome instead of at the top.
+    + '<div class="wc-nl"><span class="wc-word-ic">' + ICONS.SUNBURST + '</span><span>Claude Code</span></div>'
     + '<div class="wc-mascot">' + ICONS.MASCOT + '</div>'
     + '<div class="wc-h">Ready to code?</div>'
     + '<div class="wc-p">Let\'s write something worth deploying.</div>'
@@ -252,6 +266,8 @@ function switchTab(id) {
   if (typeof updateAgentsBtn === 'function') updateAgentsBtn();     // toolbar pill reflects THIS tab's agents
   if (typeof switchToContextRing === 'function') switchToContextRing(id);  // ring reflects THIS tab's context
   if (typeof renderBookmarks === 'function') renderBookmarks();     // the panel shows THIS tab's bookmarks
+  if (typeof renderChanges === 'function') { renderChanges(); requestChanges(t); }   // THIS tab's "+12 −3"
+  if (typeof renderAutoWindow === 'function') renderAutoWindow();   // and its autocompact offer
   // The root rides along: Java scopes session history, rewind and the status bar to
   // the conversation's own folder, not to the workspace root.
   try { if (window._activeTab) window._activeTab(id, rootPathOf(t)); } catch (e) {} // status bar follows active tab
@@ -817,6 +833,10 @@ function clearTab(t) {
   // Its background tasks ran in that process and went with it (agents.js).
   t.bgTasks = null; t.bgEnded = null; t.bgOutput = null; t.agentAsks = null;
   t.sessionId = '';
+  // A new conversation has changed nothing yet, and gets its own autocompact offer.
+  t.changes = null; t.compactPointFresh = false; t.announcedFor = undefined;
+  t.autoWindowOffer = undefined; t.autoWindowState = undefined;
+  if (typeof renderChanges === 'function') { renderChanges(); renderAutoWindow(); }
   t.titled = false; t.userTitled = false;
   t.title = 'Claude Code';
   t.images = [];

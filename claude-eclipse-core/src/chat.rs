@@ -83,6 +83,10 @@ struct ChatState {
     /// The agents the CLI has started, kept from its task events: whether one runs in the
     /// background decides whether its card outlives the turn (`CardsToCancel::TurnEnded`).
     agent_tasks: AgentTasks,
+    /// The uuids of messages sent from this editor while Claude was working, until the CLI
+    /// says each one ran or was taken back. Their `command_lifecycle` events are the page's
+    /// (Queued, Delete, Edit, Send now), never a message from another device.
+    own_commands: std::collections::HashSet<String>,
     /// FreeBSD: how many times in a row [`watch_for_hang`] has restarted this tab's CLI
     /// without the replacement getting anywhere before it froze too. Restarting is
     /// given up on once that keeps happening; any progress starts the count again.
@@ -803,6 +807,7 @@ impl ChatManager {
                 open_cards: std::collections::HashMap::new(),
                 cancelled_cards: std::collections::HashSet::new(),
                 agent_tasks: AgentTasks::new(),
+                own_commands: std::collections::HashSet::new(),
                 #[cfg(target_os = "freebsd")]
                 hang_streak: 0,
             })),
@@ -856,15 +861,20 @@ impl ChatManager {
                 let same_conversation = resume_id.is_empty()
                     || p.session_id.lock().unwrap().as_deref() == Some(resume_id.as_str());
                 if same_conversation && !p.is_dead() {
-                    let msg_json = serde_json::json!({
-                        "type": "user",
-                        "message": { "role": "user", "content": build_user_content(&message, &images_json) }
-                    });
+                    // Sent under a uuid of our own, so the page can take it back from the
+                    // queue (Delete, Edit) or send it at once (Send now) by that uuid.
+                    let uuid = uuid::Uuid::new_v4().to_string();
+                    let msg_json = queued_user_line(&message, &images_json, &uuid);
+                    self.state.lock().unwrap().own_commands.insert(uuid.clone());
                     #[cfg(target_os = "freebsd")]
                     note_sent(&p, msg_json.to_string(), &message);
                     if p.write_line(&msg_json.to_string()).is_err() {
                         // Reader's EOF path surfaces the failure.
                         p.alive.store(false, Ordering::Relaxed);
+                        self.state.lock().unwrap().own_commands.remove(&uuid);
+                    } else if let Some(cb) = self.callbacks.lock().unwrap().as_ref() {
+                        let payload = serde_json::json!({ "kind": "queuedMessage", "uuid": uuid, "state": "sent" });
+                        fire_string(&cb.java_vm, &cb.obj, "onAgentActivity", &payload.to_string());
                     }
                 }
             }
@@ -2814,6 +2824,16 @@ fn reader_loop(
             // in over stdin and produces no lifecycle events at all, so nothing
             // here can double a bubble the page already drew.
             "command_lifecycle" => {
+                // One of our own queued messages: its state is the page's, and it is no
+                // message from another device.
+                let own = {
+                    let mut s = state.lock().unwrap();
+                    own_command_payload(&event, &mut s.own_commands)
+                };
+                if let Some(payload) = own {
+                    fire_string(&java_vm, &callbacks, "onAgentActivity", &payload);
+                    continue;
+                }
                 if event["state"].as_str() != Some("queued") {
                     continue;
                 }
@@ -3319,6 +3339,31 @@ fn notice_json(event: &serde_json::Value) -> Option<String> {
     }
     let kind = if refusal { "refusal" } else { "informational" };
     Some(serde_json::json!({ "kind": kind, "text": text }).to_string())
+}
+
+/// A message sent while Claude works, as written to the CLI's stdin: under `uuid`, which the
+/// CLI's `command_lifecycle` events, `cancel_async_message` and `interrupt{send_now}` name it by.
+fn queued_user_line(message: &str, images_json: &str, uuid: &str) -> serde_json::Value {
+    serde_json::json!({
+        "type": "user",
+        "uuid": uuid,
+        "message": { "role": "user", "content": build_user_content(message, images_json) }
+    })
+}
+
+/// The page's word on one of our own queued messages (`{"kind":"queuedMessage","uuid","state"}`)
+/// for a `command_lifecycle` event about it, or `None` for any other message. Once the CLI says
+/// it ran or was taken back, the uuid is forgotten.
+fn own_command_payload(event: &serde_json::Value, own: &mut std::collections::HashSet<String>) -> Option<String> {
+    let uuid = event["command_uuid"].as_str()?;
+    if !own.contains(uuid) {
+        return None;
+    }
+    let state = event["state"].as_str().unwrap_or("");
+    if matches!(state, "completed" | "cancelled" | "failed") {
+        own.remove(uuid);
+    }
+    Some(serde_json::json!({ "kind": "queuedMessage", "uuid": uuid, "state": state }).to_string())
 }
 
 /// What the page is told when a task starts (`system/task_started`): its task id beside the
@@ -5545,5 +5590,53 @@ mod live_task_tests {
                            "fallback_model":"claude-sonnet-5-5","content":content});
             assert_eq!(fallback_notice_json(&e), None, "{content}");
         }
+    }
+}
+
+#[cfg(test)]
+mod queued_message_tests {
+    use super::{own_command_payload, queued_user_line};
+    use serde_json::{json, Value};
+    use std::collections::HashSet;
+
+    fn lifecycle(uuid: &str, state: &str) -> Value {
+        json!({"type":"command_lifecycle","command_uuid":uuid,"state":state,"uuid":"e1","session_id":"s1"})
+    }
+
+    #[test]
+    fn a_queued_message_goes_out_under_its_own_uuid() {
+        let line = queued_user_line("tidy up", "", "u-1");
+        assert_eq!(line["type"], "user");
+        assert_eq!(line["uuid"], "u-1");
+        assert_eq!(line["message"]["role"], "user");
+    }
+
+    #[test]
+    fn our_own_message_is_told_to_the_page_until_it_ran() {
+        let mut own: HashSet<String> = ["u-1".to_string()].into_iter().collect();
+        let queued = own_command_payload(&lifecycle("u-1", "queued"), &mut own).expect("ours");
+        assert_eq!(serde_json::from_str::<Value>(&queued).unwrap(),
+                   json!({"kind":"queuedMessage","uuid":"u-1","state":"queued"}));
+        assert!(own.contains("u-1"), "still waiting");
+        assert!(own_command_payload(&lifecycle("u-1", "started"), &mut own).is_some());
+        assert!(own_command_payload(&lifecycle("u-1", "completed"), &mut own).is_some());
+        assert!(!own.contains("u-1"), "forgotten once it ran");
+        assert_eq!(own_command_payload(&lifecycle("u-1", "completed"), &mut own), None);
+    }
+
+    #[test]
+    fn a_message_taken_back_is_forgotten() {
+        let mut own: HashSet<String> = ["u-2".to_string()].into_iter().collect();
+        let said = own_command_payload(&lifecycle("u-2", "cancelled"), &mut own).expect("ours");
+        assert!(said.contains("\"cancelled\""));
+        assert!(own.is_empty());
+    }
+
+    #[test]
+    fn another_devices_message_is_not_ours() {
+        let mut own: HashSet<String> = ["u-1".to_string()].into_iter().collect();
+        assert_eq!(own_command_payload(&lifecycle("remote-9", "queued"), &mut own), None);
+        assert_eq!(own_command_payload(&json!({"type":"command_lifecycle","state":"queued"}), &mut own), None);
+        assert_eq!(own.len(), 1);
     }
 }

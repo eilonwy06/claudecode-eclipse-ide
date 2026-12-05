@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="styles/cards.css">
 <link rel="stylesheet" href="styles/panels.css">
 <link rel="stylesheet" href="styles/dialogs.css">
+<link rel="stylesheet" href="styles/look.css">
 </head>
 <body>
 <div id="app">
@@ -41,6 +42,8 @@
     <div id="tabs"></div>
     <div class="spacer"></div>
     <div class="tools">
+      <!-- What this conversation has changed, "+12 −3"; opens the Claude Changes view (changes.js). -->
+      <div class="tbtn" id="changes-btn" role="button" hidden onclick="openChanges()"></div>
       <!-- Opens the Bookmarks panel beside the conversation (bookmarks.js). -->
       <div class="tbtn" id="bookmarks-toggle" title="Bookmarks" aria-expanded="false" onclick="toggleBookmarksPanel()">__BOOKMARK__</div>
       <!-- The root row's toggle in its collapsed home; shown only while that row is hidden. -->
@@ -51,6 +54,7 @@
       <div class="tbtn" title="More actions" style="display:none">__DOTS__</div>
     </div>
   </div>
+
 
   <!-- CLI update banner (shown only when the installed Claude Code is outdated) -->
   <div id="update-banner">
@@ -91,11 +95,13 @@
          away with the transcript it's meant to be seen over. -->
     <div id="jump-to-latest" onclick="scrollBottom(true)" title="Jump to latest">__DOWN__</div>
     <div id="usage-warn"></div>
+    <!-- The CLI's offer to autocompact sooner (autocompact.js). -->
+    <div id="autowindow-banner" role="group" hidden></div>
     <!-- The @ list (mentions.js): files and folders, or browser tabs, above the input box. -->
     <div id="mention-menu" role="listbox" aria-label="Suggestions"></div>
     <!-- Claude in Chrome, for the active conversation (mentions.js): a tab on top of the
          input box while the browser is connected; its × disconnects it. -->
-    <div id="browser-banner" hidden><span class="bb-txt"></span><span class="bb-x" role="button" title="Disconnect browser" aria-label="Disconnect browser" onclick="disconnectBrowser()">__X__</span></div>
+    <div id="browser-banner" hidden><span class="nl-bb-ic"></span><span class="bb-txt"></span><span class="nl-bb-dis" role="button" tabindex="0" onclick="disconnectBrowser()">Disconnect</span><span class="bb-x" role="button" title="Disconnect browser" aria-label="Disconnect browser" onclick="disconnectBrowser()">__X__</span></div>
     <!-- Only while the active tab is still on its welcome/empty state (tabs.js's
          renderTerminalTip) — a plain text row, not a bordered banner like the two above. -->
     <div id="terminal-tip" hidden><span class="tt-ic">__SPLIT__</span><span>Prefer the Terminal experience? <span class="wc-link" onclick="window._openTerminalView && window._openTerminalView()">Switch to Claude Terminal.</span></span><span class="tt-x" title="Dismiss" onclick="dismissTerminalBanner()">__X__</span></div>
@@ -140,6 +146,8 @@
           </span>
           <!-- The editor's file or selection, while it is going out with the next message
                (controls.js's updateCtxChip); both are absent otherwise. -->
+          <!-- The new look's model and effort chip (look.js); opens the model chooser. -->
+          <span class="pill" id="nl-model-chip" onclick="event.stopPropagation(); toggleModelChooser()"></span>
           <span class="cb-divider gone" id="ctx-divider"></span>
           <span class="file-chip gone" id="ctx-chip" onclick="ctxChipClick(event)"><span id="ctx-ic">__FILEICON__</span> <span id="ctx-label"></span><span class="ctx-x" id="ctx-x" title="Remove" onclick="dismissContext(event)">__X__</span></span>
         </div>
@@ -172,6 +180,8 @@
   <!-- Decision/question cards dock here (fixed; kept OUTSIDE #zoom-root so it stays
        pinned to the viewport bottom, unscaled), REPLACING the composer while active. -->
   <div id="bottom-card"></div>
+  <!-- The new look's moon, peeking over the message box or a question card (look.js). -->
+  <div id="nl-mascot" hidden></div>
 
   <!-- + menu -->
   <div class="menu" id="plus-menu">
@@ -296,6 +306,7 @@
 <script src="scripts/icons.js"></script>
 <script src="scripts/ui.js"></script>
 <script src="scripts/tabs.js"></script>
+<script src="scripts/look.js"></script>
 <script src="scripts/supertabs.js"></script>
 <script src="scripts/chat.js"></script>
 <script src="scripts/agents.js"></script>
@@ -329,6 +340,8 @@
 <script src="scripts/highlight.js"></script>
 <script src="scripts/markdown.js"></script>
 <script src="scripts/claudetool.js"></script>
+<script src="scripts/changes.js"></script>
+<script src="scripts/autocompact.js"></script>
 <script src="scripts/viewstate.js"></script>
 <script src="scripts/init.js"></script>
 </body>

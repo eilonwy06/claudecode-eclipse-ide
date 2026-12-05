@@ -354,6 +354,23 @@ public class ClaudePreferencePage extends FieldEditorPreferencePage implements I
 
         codeViewHeading = addSectionHeading("Claude Code view configuration:", true);
 
+        ComboFieldEditor newLook = new ComboFieldEditor(
+                Constants.PREF_GUI_LOOK,
+                "New Look:",
+                new String[][] {
+                        { "Automatic", Constants.LOOK_AUTO },
+                        { "On", Constants.LOOK_ON },
+                        { "Off", Constants.LOOK_OFF },
+                },
+                getFieldEditorParent());
+        newLook.getLabelControl(getFieldEditorParent()).setToolTipText("Try the new look of the Claude Code panel.");
+        addCodeViewOption(newLook);
+
+        addCodeViewOption(new BooleanFieldEditor(
+                Constants.PREF_FOCUS_VIEW_DEFAULT,
+                "Enable focus view by default",
+                getFieldEditorParent()));
+
         dictationEnabled = new BooleanFieldEditor(
                 Constants.PREF_DICTATION_ENABLED,
                 "Enable Speech-to-text (STT) [Experimental]",
@@ -554,6 +571,11 @@ public class ClaudePreferencePage extends FieldEditorPreferencePage implements I
         addField(new BooleanFieldEditor(
                 Constants.PREF_SPINNER_PACK_TWO,
                 "Use expansion pack two spinner verbs",
+                getFieldEditorParent()));
+
+        addField(new BooleanFieldEditor(
+                Constants.PREF_SPINNER_PACK_THREE,
+                "Use expansion pack three spinner verbs",
                 getFieldEditorParent()));
 
         addField(new BooleanFieldEditor(

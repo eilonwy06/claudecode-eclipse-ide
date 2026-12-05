@@ -239,6 +239,8 @@ public class ClaudeGuiView extends ViewPart implements IShowInTarget {
     @SuppressWarnings("unused") private SimpleFunction updatePluginFn;
     @SuppressWarnings("unused") private SimpleFunction runManagedUpdateFn;
     @SuppressWarnings("unused") private SimpleFunction rewindListFn;
+    @SuppressWarnings("unused") private SimpleFunction sessionChangesFn;
+    @SuppressWarnings("unused") private SimpleFunction openSessionChangesFn;
     @SuppressWarnings("unused") private SimpleFunction rewindPreviewFn;
     @SuppressWarnings("unused") private SimpleFunction rewindApplyFn;
     @SuppressWarnings("unused") private SimpleFunction rewindForkOnlyFn;
@@ -309,6 +311,7 @@ public class ClaudeGuiView extends ViewPart implements IShowInTarget {
     // Live-applies PREF_TOOL_CARD_MODE changes (how new input/output/diff cards start) without a restart.
     private org.eclipse.jface.util.IPropertyChangeListener toolCardModePrefListener;
     private org.eclipse.jface.util.IPropertyChangeListener dictationPrefListener;
+    private org.eclipse.jface.util.IPropertyChangeListener focusViewPrefListener;
     /** The dictation key context's activation, held so a Preferences change can undo it. */
     private org.eclipse.ui.contexts.IContextActivation dictationKeyActivation;
     // Re-pushes light/dark to the webview when the Eclipse workbench theme changes.
@@ -433,6 +436,8 @@ public class ClaudeGuiView extends ViewPart implements IShowInTarget {
         registerSmartScrollLockPrefListener();
         registerToolCardModePrefListener();
         registerDictationPrefListener();
+        registerFocusViewPrefListener();
+        registerChangesListener();
         registerThemeListener();
         registerBindingListener();
         registerEditHandlers();
@@ -1046,6 +1051,19 @@ public class ClaudeGuiView extends ViewPart implements IShowInTarget {
                         scanCliModelsAsync();
                     }
                 }));
+            return null;
+        });
+        // What a conversation has changed (changes.js): counted off the UI thread and answered
+        // through window.onSessionChanges; the button opens the Claude Changes view.
+        sessionChangesFn = new SimpleFunction(browser, "_sessionChanges", a -> {
+            if (a.length > 1 && a[0] instanceof String sid && a[1] instanceof String root && !sid.isBlank())
+                countChanges(sid, root.isBlank() ? activeRoot() : root);
+            return null;
+        });
+        openSessionChangesFn = new SimpleFunction(browser, "_openSessionChanges", a -> {
+            if (a.length > 1 && a[0] instanceof String sid && a[1] instanceof String root && !sid.isBlank())
+                ClaudeChangesView.open(sid, root.isBlank() ? activeRoot() : root,
+                        a.length > 2 && a[2] instanceof String title ? title : "");
             return null;
         });
         // Checkpoint rewind (VSCode "Rewind to…"): list a session's user messages,
@@ -2023,6 +2041,8 @@ public class ClaudeGuiView extends ViewPart implements IShowInTarget {
         pushHideRootDirectoriesRow(); // whether the root directories row is hidden entirely
         pushHideBeforeCompaction(); // whether what was said above a compaction is hidden or only folded
         pushSpinnerVerbs();      // which gerund categories the working indicator cycles
+        pushFocusViewDefault();  // whether the view starts in Focus view
+        pushLook();              // the classic or the new layout
         // An "Open Claude Code Here" that arrived while the view was still loading.
         String queuedRoot = pendingRootPath;
         if (queuedRoot != null) { pendingRootPath = null; openRootDirectory(queuedRoot); }
@@ -2930,6 +2950,81 @@ public class ClaudeGuiView extends ViewPart implements IShowInTarget {
         Activator.getDefault().getPreferenceStore().addPropertyChangeListener(dictationPrefListener);
     }
 
+    /** One thread for every view's change counts, so two never read a transcript at once. */
+    private static final java.util.concurrent.ExecutorService CHANGES_EXEC =
+            java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+                Thread th = new Thread(r, "Claude session changes");
+                th.setDaemon(true);
+                return th;
+            });
+    /** The conversation whose count the page last asked for ("sessionId\nfolder"): counted
+     *  again when files in the workspace change. */
+    private volatile String followedChanges;
+    private final java.util.Set<String> changesQueued = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private org.eclipse.core.resources.IResourceChangeListener changesListener;
+    private boolean changesRecountPending;
+
+    /** Counts a conversation's changes and hands the numbers to the page. A count already
+     *  waiting for the same conversation covers this one. */
+    private void countChanges(String sessionId, String root) {
+        String key = sessionId + "\n" + root;
+        followedChanges = key;
+        if (!changesQueued.add(key)) return;
+        CHANGES_EXEC.execute(() -> {
+            changesQueued.remove(key);
+            String json;
+            try {
+                json = com.anthropic.claudecode.eclipse.chat.SessionChanges.summary(
+                        com.anthropic.claudecode.eclipse.chat.SessionChanges.compare(root, sessionId)).toJson();
+            } catch (Throwable t) {
+                return;
+            }
+            Display d = Display.getDefault();
+            if (d.isDisposed()) return;
+            d.asyncExec(() -> {
+                if (browser == null || browser.isDisposed() || !pageLoaded) return;
+                browser.execute("window.onSessionChanges && window.onSessionChanges('" + esc(sessionId)
+                        + "','" + esc(json) + "')");
+            });
+        });
+    }
+
+    /** Files changed in the workspace (an edit saved, a build, a Git checkout): count the
+     *  followed conversation again a second later, once for the whole burst. */
+    private void registerChangesListener() {
+        changesListener = event -> {
+            if (followedChanges == null) return;
+            Display d = Display.getDefault();
+            if (d.isDisposed()) return;
+            d.asyncExec(() -> {
+                if (changesRecountPending || browser == null || browser.isDisposed()) return;
+                changesRecountPending = true;
+                d.timerExec(1000, () -> {
+                    changesRecountPending = false;
+                    String key = followedChanges;
+                    if (key == null || browser == null || browser.isDisposed()) return;
+                    int nl = key.indexOf('\n');
+                    countChanges(key.substring(0, nl), key.substring(nl + 1));
+                });
+            });
+        };
+        org.eclipse.core.resources.ResourcesPlugin.getWorkspace().addResourceChangeListener(
+                changesListener, org.eclipse.core.resources.IResourceChangeEvent.POST_CHANGE);
+    }
+
+    /** Applies a change to "Enable focus view by default" at once, as Focus view's own toggle does. */
+    private void registerFocusViewPrefListener() {
+        focusViewPrefListener = event -> {
+            if (com.anthropic.claudecode.eclipse.Constants.PREF_GUI_LOOK.equals(event.getProperty())) {
+                Display.getDefault().asyncExec(this::pushLook);
+                return;
+            }
+            if (!com.anthropic.claudecode.eclipse.Constants.PREF_FOCUS_VIEW_DEFAULT.equals(event.getProperty())) return;
+            Display.getDefault().asyncExec(this::pushFocusViewDefault);
+        };
+        Activator.getDefault().getPreferenceStore().addPropertyChangeListener(focusViewPrefListener);
+    }
+
     /**
      * Live theme refresh driven by the JFace {@link org.eclipse.jface.resource.ColorRegistry},
      * the SAME signal that recolors the shared status bar the instant the Eclipse theme changes
@@ -3461,6 +3556,7 @@ public class ClaudeGuiView extends ViewPart implements IShowInTarget {
         sets.addProperty("deprecated", store.getBoolean(com.anthropic.claudecode.eclipse.Constants.PREF_SPINNER_DEPRECATED));
         sets.addProperty("pack1", store.getBoolean(com.anthropic.claudecode.eclipse.Constants.PREF_SPINNER_PACK_ONE));
         sets.addProperty("pack2", store.getBoolean(com.anthropic.claudecode.eclipse.Constants.PREF_SPINNER_PACK_TWO));
+        sets.addProperty("pack3", store.getBoolean(com.anthropic.claudecode.eclipse.Constants.PREF_SPINNER_PACK_THREE));
         sets.addProperty("dank", store.getBoolean(com.anthropic.claudecode.eclipse.Constants.PREF_SPINNER_DANK));
         sets.addProperty("vibecoder", store.getBoolean(com.anthropic.claudecode.eclipse.Constants.PREF_SPINNER_VIBECODER));
         com.google.gson.JsonArray custom = new com.google.gson.JsonArray();
@@ -5438,6 +5534,44 @@ public class ClaudeGuiView extends ViewPart implements IShowInTarget {
         view.browser.execute("window.toggleFindBar && window.toggleFindBar()");
     }
 
+    private static int lastToggleFocusEventTime = -1;
+
+    /**
+     * Invoked by {@link com.anthropic.claudecode.eclipse.ui.handlers.ToggleFocusViewHandler}:
+     * switches Focus view as the Command menu's item does, until the view is closed. Same
+     * Event.time dedup as {@link #toggleFindInConversation(int)}, since a toggle run twice by
+     * one keypress would undo itself.
+     */
+    public static void toggleFocusView(int eventTime) {
+        if (eventTime != -1 && eventTime == lastToggleFocusEventTime) return;
+        lastToggleFocusEventTime = eventTime;
+        ClaudeGuiView view = active;
+        if (view == null || view.browser == null || view.browser.isDisposed()
+                || !view.pageLoaded) {
+            return;
+        }
+        view.browser.execute("window.toggleFocusView && window.toggleFocusView()");
+    }
+
+    /** Starts the page in Focus view or not, as "Enable focus view by default" says. Sent when
+     *  the page has loaded and when the preference is changed. */
+    private void pushFocusViewDefault() {
+        if (browser == null || browser.isDisposed() || !pageLoaded) return;
+        boolean on = Activator.getDefault().getPreferenceStore()
+                .getBoolean(com.anthropic.claudecode.eclipse.Constants.PREF_FOCUS_VIEW_DEFAULT);
+        browser.execute("window.onFocusViewDefault && window.onFocusViewDefault(" + on + ")");
+    }
+
+    /** Lays the page out in the classic or the new look, as the "New Look" preference says
+     *  (Automatic is the classic look). Sent when the page has loaded and when the preference
+     *  is changed. */
+    private void pushLook() {
+        if (browser == null || browser.isDisposed() || !pageLoaded) return;
+        boolean isNew = com.anthropic.claudecode.eclipse.Constants.LOOK_ON.equals(Activator.getDefault()
+                .getPreferenceStore().getString(com.anthropic.claudecode.eclipse.Constants.PREF_GUI_LOOK));
+        browser.execute("window.onLook && window.onLook('" + (isNew ? "new" : "classic") + "')");
+    }
+
     private static int lastReopenEventTime = -1;
 
     /**
@@ -5713,6 +5847,17 @@ public class ClaudeGuiView extends ViewPart implements IShowInTarget {
             try { Activator.getDefault().getPreferenceStore().removePropertyChangeListener(dictationPrefListener); }
             catch (Throwable ignored) {}
             dictationPrefListener = null;
+        }
+        if (focusViewPrefListener != null) {
+            try { Activator.getDefault().getPreferenceStore().removePropertyChangeListener(focusViewPrefListener); }
+            catch (Throwable ignored) {}
+            focusViewPrefListener = null;
+        }
+        if (changesListener != null) {
+            try { org.eclipse.core.resources.ResourcesPlugin.getWorkspace().removeResourceChangeListener(changesListener); }
+            catch (Throwable ignored) {}
+            changesListener = null;
+            followedChanges = null;
         }
         if (themeChangeListener != null) {
             try {

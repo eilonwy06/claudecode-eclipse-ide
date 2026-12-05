@@ -546,87 +546,338 @@ function cmdMenuInit() {
 }
 
 /* ===================== Focus view =====================
-   Shows only your prompts and Claude's responses: each run of tool calls in a reply folds
-   into one line that says how many there were and opens on a click, and the thinking
-   markers are put away. Kept across restarts. */
+   Shows only your prompts and Claude's responses, as the extension's Focus view does. Each run
+   of steps between two pieces of Claude's text (its tool calls and its thinking) folds into one
+   line. While the run is going, that line says what it is doing ("Running Bash…", "Thinking…",
+   "Waiting for permission…") with the calls made so far beside it; once it is over, how many
+   calls there were and how many failed, or for thinking alone how long it took. A click opens
+   the run, with a "Collapse" line under it. A run waiting on a permission card opens by itself,
+   and a collapsed run whose command is running keeps its "Run in background". The view starts
+   as the Preferences' "Enable focus view by default" says (window.onFocusViewDefault); the
+   Command menu, the Toggle Focus View command and its key switch it until the view is closed. */
 let focusView = false;
-try { focusView = localStorage.getItem('claude.focusView') === '1'; } catch (e) {}
-let focusFoldSeq = 0;
+/* The turns to bring up to date on the next pass; every turn when focusAll is set. */
+const focusDirty = new Set();
+let focusAll = true;
 
 function setFocusView(on) {
   focusView = !!on;
-  try { localStorage.setItem('claude.focusView', focusView ? '1' : '0'); } catch (e) {}
+  focusAll = true;
   applyFocusView();
 }
-/** Brings the transcript in line with the setting: one fold line before each run of tool
-    calls while it is on, none while it is off. Runs again whenever the transcript changes. */
+/** The Preferences' default, sent when the page has loaded and again whenever it is changed. */
+window.onFocusViewDefault = (on) => setFocusView(on);
+/** The Toggle Focus View command (ctrl+alt+f while the view is active). */
+window.toggleFocusView = () => setFocusView(!focusView);
+
+/** One of the steps a fold holds: a tool call, or Claude's thinking (its narration included). */
+function isFoldStep(el) {
+  return el.classList.contains('tool-line') || el.classList.contains('think') || el.classList.contains('narration');
+}
+/** One of the rows Focus view adds to a turn itself. */
+function isFoldRow(el) {
+  return el.classList.contains('tool-fold') || el.classList.contains('tool-fold-bg') || el.classList.contains('tool-fold-end');
+}
+/** Whether `el` is a step Focus view is keeping out of sight (chat.js's relinkTurn skips those). */
+function isFoldHidden(el) {
+  return focusView && el.classList.contains('fold-member') && !el.classList.contains('fold-open');
+}
+
+/** Whether `turn` is the one its tab is still writing: the last turn of a tab that is streaming. */
+function turnIsLive(turn) {
+  const t = tabs.find(x => x.pane && x.pane.contains(turn));
+  if (!t || !t.streaming || t.cancelled) return false;
+  const all = t.pane.querySelectorAll('.turn:not(.working-turn)');
+  return all.length > 0 && all[all.length - 1] === turn;
+}
+
+function foldDotOf(line) {
+  return line.querySelector(':scope > .dot');
+}
+/** What a run of steps amounts to: its calls (not its look-ups of which tools exist, ToolSearch,
+ *  which the extension leaves out), how many failed, the latest one still going, and whether
+ *  Claude is thinking in it now. */
+function foldState(run, live) {
+  const lines = run.filter(el => el.classList.contains('tool-line'));
+  const counted = lines.filter(line => line.dataset.tname !== 'toolsearch');
+  const calls = counted.length ? counted : lines;
+  let failed = 0, pending = null;
+  for (const line of calls) {
+    const dot = foldDotOf(line);
+    const red = !!dot && dot.classList.contains('red');
+    const done = !!dot && (red || dot.classList.contains('done'));
+    if (red) failed++;
+    if (live && !done) pending = line;
+  }
+  const thinking = live && run.some(el => el.classList.contains('think') && el.classList.contains('live'));
+  return { calls, failed, pending, thinking };
+}
+/** What a run says while it is going, or null once there is nothing going on in it. */
+function foldRunningLabel(s) {
+  if (s.pending) {
+    if (s.pending.dataset.tname === 'askuserquestion') return 'Waiting for your answer…';
+    if (s.pending.classList.contains('pending')) return 'Waiting for permission…';
+    const name = s.pending.querySelector('.tname');
+    return 'Running ' + (name ? name.textContent : 'tool') + '…';
+  }
+  return s.thinking ? 'Thinking…' : null;
+}
+function foldCountText(n) {
+  return n + (n === 1 ? ' tool call' : ' tool calls');
+}
+/** How long the run's thinking took, added up, in milliseconds; null when no row says. */
+function foldThinkingMs(run) {
+  let total = null;
+  for (const el of run) {
+    if (!el.classList.contains('think')) continue;
+    let ms = Number(el.dataset.thinkMs);
+    if (!el.dataset.thinkMs || !isFinite(ms)) {
+      const m = /Thought for (\d+)s/.exec((el.querySelector('.think-label') || {}).textContent || '');
+      if (!m) continue;
+      ms = Number(m[1]) * 1000;
+    }
+    total = (total || 0) + ms;
+  }
+  return total;
+}
+/* The new look says what a settled run did instead of counting its calls: "Read 2 files, ran a
+   command", the extension's own words. Each kind: its verb, what one and several are called, and
+   its rank, which decides which kinds keep their own words when there are more than four. */
+const FOLD_KINDS = [
+  { id: 'read',    did: 'read',     one: 'a file',     many: 'files',     rank: 3 },
+  { id: 'search',  did: 'searched', one: 'code',                          rank: 5 },
+  { id: 'web',     did: 'searched', one: 'the web',                       rank: 6 },
+  { id: 'fetch',   did: 'fetched',  one: 'a page',     many: 'pages',     rank: 7 },
+  { id: 'command', did: 'ran',      one: 'a command',  many: 'commands',  rank: 2 },
+  { id: 'agent',   did: 'ran',      one: 'an agent',   many: 'agents',    rank: 4 },
+  { id: 'ask',     did: 'asked',    one: 'a question', many: 'questions', rank: 9 },
+  { id: 'plan',    did: 'proposed', one: 'a plan',                        rank: 8 },
+  { id: 'other',   did: 'used',     one: 'a tool',     many: 'tools',     rank: Infinity },
+  { id: 'edit',    did: 'edited',   one: 'a file',     many: 'files',     rank: 0 },
+];
+const FOLD_KIND_OF = {
+  read: 'read', grep: 'search', glob: 'search', websearch: 'web', webfetch: 'fetch',
+  bash: 'command', powershell: 'command', agent: 'agent', task: 'agent',
+  askuserquestion: 'ask', exitplanmode: 'plan',
+  edit: 'edit', write: 'edit', multiedit: 'edit', notebookedit: 'edit',
+};
+const FOLD_MAX_KINDS = 4;
+/** "Read 2 files, searched code, ran a command": what the calls did, or '' for none. */
+function foldSummary(calls) {
+  const found = new Map();   // kind id -> { targets: Set, tools: Set }
+  for (const line of calls) {
+    const name = line.dataset.tname || '';
+    const id = FOLD_KIND_OF[name] || 'other';
+    const k = found.get(id) || { targets: new Set(), tools: new Set() };
+    found.set(id, k);
+    k.tools.add(name);
+    if (id === 'ask') {
+      const n = Number(line.dataset.qcount) || 1;
+      for (let i = 0; i < n; i++) k.targets.add((line.dataset.tuid || name) + '#' + i);
+    } else {
+      k.targets.add((id === 'read' || id === 'edit') && line.dataset.target ? line.dataset.target : (line.dataset.tuid || k.targets.size));
+    }
+  }
+  let kinds = FOLD_KINDS.filter(k => found.has(k.id));
+  let extraTools = found.has('other') ? found.get('other').tools.size : 0;
+  if (kinds.length > FOLD_MAX_KINDS) {
+    // The best-ranked kinds keep their words; the rest are counted as tools used.
+    const keep = new Set(kinds.filter(k => k.id !== 'other').sort((a, b) => a.rank - b.rank)
+      .slice(0, FOLD_MAX_KINDS - 1).map(k => k.id));
+    for (const k of kinds) if (k.id !== 'other' && !keep.has(k.id)) extraTools += found.get(k.id).tools.size;
+    // In the kinds' own order, "used N tools" in its place among them.
+    kinds = FOLD_KINDS.filter(k => keep.has(k.id) || k.id === 'other');
+  }
+  const parts = kinds.map(k => {
+    const n = k.id === 'other' ? extraTools : found.get(k.id).targets.size;
+    return k.did + ' ' + (n > 1 && k.many ? n.toLocaleString('en-US') + ' ' + k.many : k.one);
+  });
+  if (!parts.length) return '';
+  parts[0] = parts[0].charAt(0).toUpperCase() + parts[0].slice(1);
+  return parts.join(', ');
+}
+
+/** The lines a run's edits added and removed, from their diff cards (chat.js's buildToolDiff),
+ *  or null when it edited nothing or ran an agent, whose edits it cannot see. */
+function foldLineCounts(calls) {
+  let added = 0, removed = 0, edits = 0;
+  for (const line of calls) {
+    const name = line.dataset.tname || '';
+    if (name === 'agent' || name === 'task') return null;
+    if (FOLD_KIND_OF[name] !== 'edit') continue;
+    const card = line.querySelector('.code-block.edit');
+    if (!card) continue;
+    edits++;
+    added += Number(card.dataset.adds) || 0;
+    removed += Number(card.dataset.dels) || 0;
+  }
+  return edits && (added || removed) ? { added, removed } : null;
+}
+/** Shows a settled run's line counts in the new look, beside its words. */
+function renderFoldLines(count, calls) {
+  const lines = typeof lookIsNew === 'function' && lookIsNew() ? foldLineCounts(calls) : null;
+  if (!lines) return;
+  count.textContent = '';
+  if (lines.added) { const a = document.createElement('span'); a.className = 'tf-ins'; a.textContent = '+' + lines.added; count.appendChild(a); }
+  if (lines.removed) { const d = document.createElement('span'); d.className = 'tf-del'; d.textContent = '−' + lines.removed; count.appendChild(d); }
+}
+
+/** What a run says once it is over. */
+function foldSettledLabel(run, s) {
+  if (s.calls.length && typeof lookIsNew === 'function' && lookIsNew()) {
+    const said = foldSummary(s.calls);
+    if (said) return said + (s.failed ? ' · ' + s.failed + ' failed' : '');
+  }
+  if (s.calls.length) return foldCountText(s.calls.length) + (s.failed ? ' · ' + s.failed + ' failed' : '');
+  const ms = foldThinkingMs(run);
+  return ms === null ? 'Thinking' : 'Thought for ' + Math.max(1, Math.round(ms / 1000)) + 's';
+}
+
+function makeFoldRow(className, chevron) {
+  const row = document.createElement('div');
+  row.className = 'a-item ' + className;
+  row.innerHTML = '<span class="dot"></span><span class="tf-label"></span><span class="tf-count"></span>'
+    + (chevron ? '<span class="tf-chev">' + ICONS.CHEVRONDOWN + '</span>' : '');
+  return row;
+}
+/** The "Run in background" line under a collapsed run, standing in for the button on the card
+ *  of the command running in it: it presses that button, and says what that button says. */
+function makeFoldBackgroundRow() {
+  const row = document.createElement('div');
+  row.className = 'a-item tool-fold-bg';
+  const btn = document.createElement('span'); btn.className = 'live-bg'; btn.textContent = 'Run in background';
+  btn.setAttribute('role', 'button'); btn.tabIndex = 0;
+  const err = document.createElement('span'); err.className = 'live-err';
+  const press = () => { if (row._source && row._source.isConnected) row._source.click(); };
+  btn.onclick = press;
+  btn.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); press(); } };
+  row.appendChild(btn); row.appendChild(err);
+  return row;
+}
+
+/** Brings one turn in line with the setting. */
+function foldTurn(turn) {
+  const kept = new Set();
+  const runs = [];
+  let run = null;
+  for (const child of [...turn.children]) {
+    if (isFoldRow(child)) continue;
+    if (focusView && isFoldStep(child)) {
+      if (!run) runs.push(run = []);
+      run.push(child);
+    } else {
+      run = null;
+      child.classList.remove('fold-member', 'fold-open');
+    }
+  }
+  const live = focusView && runs.length > 0 && turnIsLive(turn);
+  for (const steps of runs) {
+    const first = steps[0], last = steps[steps.length - 1];
+    // This run's own rows, where they were put last time: the header and its "Run in
+    // background" line before the first step, "Collapse" after the last.
+    let head = null, bg = null, end = null;
+    for (let p = first.previousElementSibling; p && isFoldRow(p); p = p.previousElementSibling) {
+      if (p.classList.contains('tool-fold-bg') && !bg) bg = p;
+      else if (p.classList.contains('tool-fold') && !head) head = p;
+    }
+    const after = last.nextElementSibling;
+    if (after && after.classList.contains('tool-fold-end')) end = after;
+    if (!head) {
+      head = makeFoldRow('tool-fold', true);
+      head.onclick = () => { head._open = !head._open; focusDirty.add(turn); applyFocusView(); };
+      turn.insertBefore(head, first);
+    }
+    kept.add(head);
+
+    const s = foldState(steps, live);
+    const running = foldRunningLabel(s);
+    const forced = !!s.pending && s.pending.classList.contains('pending') && s.pending.dataset.tname !== 'askuserquestion';
+    const open = !!head._open || forced;
+    const dotClass = running !== null ? 'dot fold-progress' : s.failed ? 'dot red' : 'dot done';
+
+    head.classList.toggle('open', open);
+    head.setAttribute('aria-expanded', open ? 'true' : 'false');
+    head.querySelector(':scope > .dot').className = dotClass;
+    const label = head.querySelector('.tf-label'), count = head.querySelector('.tf-count');
+    label.classList.toggle('tf-running', running !== null);
+    label.textContent = running !== null ? running : foldSettledLabel(steps, s);
+    count.textContent = running !== null && s.calls.length ? foldCountText(s.calls.length) : '';
+    // The new look adds the lines its edits added and removed: "Edited a file +1 −1".
+    if (running === null) renderFoldLines(count, s.calls);
+    for (const step of steps) {
+      step.classList.add('fold-member');
+      step.classList.toggle('fold-open', open);
+    }
+
+    // "Run in background" for the command running in a run that is shut.
+    const source = open ? null : steps.map(el => el.querySelector(':scope > .live-bar .live-bg')).find(Boolean);
+    if (source) {
+      if (!bg) { bg = makeFoldBackgroundRow(); head.after(bg); }
+      bg._source = source;
+      const btn = bg.querySelector('.live-bg');
+      const busy = source.classList.contains('busy');
+      btn.classList.toggle('busy', busy);
+      if (busy) btn.setAttribute('aria-disabled', 'true'); else btn.removeAttribute('aria-disabled');
+      const err = source.parentNode.querySelector('.live-err');
+      bg.querySelector('.live-err').textContent = err ? err.textContent : '';
+      kept.add(bg);
+    }
+
+    if (open) {
+      if (!end) {
+        end = makeFoldRow('tool-fold-end', true);
+        end.querySelector('.tf-label').textContent = 'Collapse';
+        end.onclick = () => { head._open = false; focusDirty.add(turn); applyFocusView(); };
+        last.after(end);
+      }
+      end.querySelector(':scope > .dot').className = dotClass;
+      kept.add(end);
+    }
+  }
+  // Rows whose run has gone, or every row once Focus view is off.
+  for (const child of [...turn.children]) if (isFoldRow(child) && !kept.has(child)) child.remove();
+  relinkTurn(turn);
+}
+
+/** Brings the transcript in line with the setting: every turn after a switch, otherwise the
+ *  turns that changed. Runs again whenever the transcript changes. */
 function applyFocusView() {
   const app = document.getElementById('app');
   if (!app) return;
   app.classList.toggle('focus-view', focusView);
   focusObserver.disconnect();
   try {
-    document.querySelectorAll('.turn').forEach(turn => {
-      let run = [];
-      const close = () => {
-        if (!run.length) return;
-        const first = run[0];
-        let fold = first.previousElementSibling;
-        if (!fold || !fold.classList.contains('tool-fold')) {
-          fold = document.createElement('div');
-          fold.className = 'a-item tool-fold';
-          fold.innerHTML = '<span class="dot"></span><span class="tf-label"></span><span class="tf-chev">' + ICONS.CHEVRONDOWN + '</span>';
-          fold.dataset.fold = String(++focusFoldSeq);
-          fold.onclick = () => {
-            const open = !fold.classList.contains('open');
-            fold.classList.toggle('open', open);
-            let n = fold.nextElementSibling;
-            while (n && (n.classList.contains('tool-line') || n.classList.contains('think'))) {
-              if (n.classList.contains('tool-line')) n.classList.toggle('fold-open', open);
-              n = n.nextElementSibling;
-            }
-            // Cards drawn under the closed fold had no size to be cut to (chat.js).
-            if (open) measureRevealed(turn);
-          };
-          turn.insertBefore(fold, first);
-        }
-        const lastDot = run[run.length - 1].querySelector('.dot');
-        fold.querySelector('.dot').className = lastDot ? lastDot.className : 'dot gray';
-        // As the extension counts a run: the calls it made, not its look-ups of which tools exist
-        // (ToolSearch, hidden there), and how many of them failed.
-        const counted = run.filter(line => line.dataset.tname !== 'toolsearch');
-        const calls = counted.length ? counted : run;
-        const failed = calls.filter(line => { const d = line.querySelector('.dot'); return d && d.classList.contains('red'); }).length;
-        fold.querySelector('.tf-label').textContent = calls.length + (calls.length === 1 ? ' tool call' : ' tool calls')
-          + (failed ? ' · ' + failed + ' failed' : '');
-        const open = fold.classList.contains('open');
-        run.forEach(line => line.classList.toggle('fold-open', open));
-        run = [];
-      };
-      [...turn.children].forEach(child => {
-        if (child.classList.contains('tool-fold')) {
-          // A fold whose run has gone (or the setting is off) goes too.
-          const next = child.nextElementSibling;
-          if (!focusView || !next || !next.classList.contains('tool-line')) child.remove();
-          return;
-        }
-        if (!focusView) { child.classList.remove('fold-open'); return; }
-        if (child.classList.contains('tool-line')) run.push(child);
-        else if (!child.classList.contains('think')) close();
-      });
-      if (focusView) close();
-    });
+    const turns = focusAll ? [...document.querySelectorAll('.turn')] : [...focusDirty];
+    focusAll = false;
+    focusDirty.clear();
+    turns.forEach(turn => { if (turn.isConnected) foldTurn(turn); });
     // Lines that show now and did not before: Focus view switched off, or a line that
     // joined a run whose fold is open. In here, so the observer does not see it.
     measureRevealed(document.getElementById('messages'));
   } finally {
     const host = document.getElementById('messages');
-    if (host) focusObserver.observe(host, { childList: true, subtree: true });
+    if (host) focusObserver.observe(host, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
   }
 }
 let focusTimer = null;
-const focusObserver = new MutationObserver(() => {
+const focusObserver = new MutationObserver((records) => {
   if (!focusView) return;
+  const before = focusDirty.size;
+  // The working indicator redraws itself many times a second; it holds no steps, and
+  // counting it would keep putting the pass off for as long as it is up.
+  const foldable = (turn) => !turn.classList.contains('working-turn');
+  for (const r of records) {
+    const node = r.target.nodeType === 1 ? r.target : r.target.parentElement;
+    const turn = node && node.closest('.turn');
+    if (turn) { if (foldable(turn)) focusDirty.add(turn); continue; }
+    // Outside any turn: a turn (or a pane full of them) came in.
+    r.addedNodes.forEach(n => {
+      if (n.nodeType !== 1) return;
+      if (n.classList.contains('turn')) { if (foldable(n)) focusDirty.add(n); }
+      else n.querySelectorAll('.turn').forEach(t => { if (foldable(t)) focusDirty.add(t); });
+    });
+  }
+  if (focusDirty.size === before && focusTimer) return;   // nothing new: the pass already due does it
   clearTimeout(focusTimer);
   focusTimer = setTimeout(applyFocusView, 120);
 });

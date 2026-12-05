@@ -467,3 +467,44 @@ body.setup-guide-mode #cwd-row,
 body.setup-guide-mode #supertab-toggle-collapsed,
 body.setup-guide-mode #bookmarks-toggle,
 body.setup-guide-mode #bookmarks-panel { display: none !important; }
+/* What the conversation has changed: "+12 −3" in the toolbar (changes.js). As wide as its text. */
+#changes-btn { width: auto; padding: 0 6px; gap: 4px; font-size: calc(var(--view-font-size, 13px) - 1.5px);
+  font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer; box-sizing: border-box; }
+#changes-btn[hidden] { display: none; }
+#changes-btn .cb-ins { color: var(--green); }
+#changes-btn .cb-del { color: var(--red); }
+#changes-btn .cb-stats { display: flex; align-items: center; gap: 4px; }
+#changes-btn .cb-icon { display: none; color: var(--fg-dim); }
+/* As the extension does: at 360px and narrower the numbers give way to an icon, and at 249px
+   and narrower the button leaves the toolbar (clipped, not removed, so it keeps its label). */
+@media (max-width: 360px) {
+  #changes-btn { width: 26px; padding: 0; }
+  #changes-btn .cb-stats { display: none; }
+  #changes-btn .cb-icon { display: flex; }
+}
+@media (max-width: 249px) {
+  #changes-btn:not(:focus) { position: absolute; clip-path: inset(50%); }
+}
+/* The CLI's autocompact offer (autocompact.js): a notice above the input box, tinted from --link
+   like the browser banner, from --warn when nothing could be saved. */
+#autowindow-banner { display: flex; align-items: flex-start; gap: 8px; width: 100%; max-width: 700px;
+  box-sizing: border-box; margin-bottom: 8px; padding: 8px 8px 8px 11px; border: 1px solid; border-radius: 8px;
+  font-size: calc(var(--view-font-size, 13px) - 1px); line-height: 1.45; color: var(--fg);
+  border-color: color-mix(in srgb, var(--fg), var(--link) 50%);
+  background: color-mix(in srgb, var(--bg-soft), var(--link) 18%); }
+#autowindow-banner[hidden] { display: none; }
+#autowindow-banner[data-color=warning] { border-color: var(--warn-border); background: var(--warn-bg); color: var(--warn-fg); }
+#autowindow-banner .aw-ic { display: inline-flex; flex-shrink: 0; margin-top: 2px; color: var(--link); }
+#autowindow-banner[data-color=warning] .aw-ic { color: var(--warn-fg); }
+#autowindow-banner .aw-card { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+#autowindow-banner .aw-title { font-weight: 600; }
+#autowindow-banner .aw-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+#autowindow-banner .aw-btn { padding: 3px 9px; border-radius: 4px; border: 1px solid var(--border); background: var(--bg-box);
+  color: var(--fg); font: inherit; cursor: pointer; }
+#autowindow-banner .aw-btn.primary { background: var(--fg); border-color: var(--fg); color: var(--bg); font-weight: 600; }
+#autowindow-banner .aw-btn:hover:not(:disabled) { filter: brightness(1.12); }
+#autowindow-banner .aw-btn:disabled { opacity: .6; cursor: default; }
+#autowindow-banner .aw-x { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+  width: 20px; height: 20px; border-radius: 4px; cursor: pointer; color: inherit; }
+#autowindow-banner .aw-x:hover { background: var(--hover-veil); }
+#autowindow-banner .aw-x svg { width: 12px; height: 12px; }

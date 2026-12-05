@@ -95,6 +95,7 @@ function renderBrowserBanner() {
   if (!text || mentionState.open) { el.hidden = true; return; }
   el.querySelector('.bb-txt').textContent = text;
   el.dataset.color = s.status === 'error' ? 'error' : 'normal';
+  el.dataset.status = s.status;   // the new look's sign and colour (look.css)
   el.hidden = false;
 }
 

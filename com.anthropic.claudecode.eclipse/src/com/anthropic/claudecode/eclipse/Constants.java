@@ -83,6 +83,18 @@ public final class Constants {
      *  server lists. On by default. */
     public static final String PREF_TERMINAL_MCP_TOOLS = "terminalMcpTools";
 
+    /** Whether the Claude Code view starts in Focus view. Off by default; the Command menu,
+     *  Toggle Focus View and its key switch it while the view is open. */
+    public static final String PREF_FOCUS_VIEW_DEFAULT = "focusViewDefault";
+
+    /** Whether the Claude Code view uses the new look: {@link #LOOK_AUTO} (the default, the look
+     *  the plug-in shows by default, which is the classic one), {@link #LOOK_ON} or
+     *  {@link #LOOK_OFF}. Applies at once to an open view. */
+    public static final String PREF_GUI_LOOK = "guiLook";
+    public static final String LOOK_AUTO = "auto";
+    public static final String LOOK_ON = "on";
+    public static final String LOOK_OFF = "off";
+
     /** Dictation in the Claude Code view's composer: the mic button and its key binding.
      *  On by default; off removes both. */
     public static final String PREF_DICTATION_ENABLED = "dictationEnabled";
@@ -254,6 +266,7 @@ public final class Constants {
     public static final String PREF_SPINNER_DEPRECATED = "spinnerVerbsDeprecated";
     public static final String PREF_SPINNER_PACK_ONE = "spinnerVerbsPackOne";
     public static final String PREF_SPINNER_PACK_TWO = "spinnerVerbsPackTwo";
+    public static final String PREF_SPINNER_PACK_THREE = "spinnerVerbsPackThree";
     public static final String PREF_SPINNER_DANK = "spinnerVerbsDank";
     public static final String PREF_SPINNER_VIBECODER = "spinnerVerbsVibecoder";
     /**

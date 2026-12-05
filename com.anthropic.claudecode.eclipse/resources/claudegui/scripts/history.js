@@ -585,6 +585,7 @@ function appendThinkStatic(turn, text, durationMs) {
   el.innerHTML = '<span class="dot gray"></span><span class="think-head"><span class="think-label"></span>'
     + '<span class="chev">' + ICONS.CHEVRON + '</span></span><div class="think-body"></div>';
   el.querySelector('.think-label').textContent = label;
+  if (typeof durationMs === 'number') el.dataset.thinkMs = String(durationMs);   // what a Focus view fold adds up
   if (text && text.trim()) {
     el.querySelector('.think-body').textContent = text;
     el.classList.add('has-body');
@@ -1139,7 +1140,9 @@ function loadHistory(id, title, targetTab, opts) {
   pane.style.paddingTop = '';           // and the fraction its last opening held (holdOnPixelGrid)
   pane.classList.remove('pre-open');    // and with it an opened "Messages before compaction"
   t.sessionId = id;                     // continuing this tab resumes the session
+  t.changes = null;                     // another conversation: count its changes (changes.js)
   setTabTitle(t, title);
+  if (typeof requestChanges === 'function' && t === activeTab()) { renderChanges(); requestChanges(t); }
   if (typeof renderTerminalTip === 'function') renderTerminalTip();   // the welcome it goes with is gone
   // What this tab is now waiting on. Whatever it was waiting on before is no longer
   // that, and is dropped when it arrives (stillOpening).

@@ -36,16 +36,17 @@ public final class SpinnerVerbs {
      * Every gerund in {@code working.js} belonging to no category — the words that rotate
      * whichever boxes are ticked.
      *
-     * <p>Verified against the installed CLI (2.1.251): this is exactly its 186 built-in verbs
-     * minus the six in {@link #DEPRECATED}. That equality is what lets the replace branch of
-     * {@link #settingsJson} drop those six without this file having to carry (and then age
-     * alongside) Anthropic's own list under its own name.
+     * <p>Verified against the installed CLI (2.1.334): its 187 built-in verbs are exactly these,
+     * plus {@link #DEPRECATED_BUILT_INS}, {@link #PACK_THREE} and Transmogrifying (filed under
+     * {@link #PACK_ONE}). That is what lets the replace branch of {@link #settingsJson} rebuild
+     * the CLI's list without this file having to carry (and then age alongside) Anthropic's own
+     * list under its own name.
      */
     public static final List<String> UNCLAIMED = List.of(
             "Architecting", "Baking", "Beaming", "Beboppin'", "Befuddling", "Billowing",
             "Blanching", "Bloviating", "Boogieing", "Boondoggling", "Booping", "Bootstrapping",
-            "Brewing", "Bunning", "Burrowing", "Calculating", "Canoodling", "Caramelizing",
-            "Cascading", "Catapulting", "Cerebrating", "Channeling", "Channelling",
+            "Brewing", "Bunning", "Burrowing", "Calculating", "Caramelizing",
+            "Cascading", "Catapulting", "Cerebrating", "Channeling",
             "Choreographing", "Churning", "Clauding", "Coalescing", "Cogitating", "Combobulating",
             "Composing", "Computing", "Concocting", "Considering", "Contemplating", "Cooking",
             "Crafting", "Creating", "Crunching", "Crystallizing", "Cultivating", "Deciphering",
@@ -59,9 +60,9 @@ public final class SpinnerVerbs {
             "Incubating", "Inferring", "Infusing", "Ionizing", "Jitterbugging", "Julienning",
             "Kneading", "Leavening", "Levitating", "Lollygagging", "Manifesting", "Marinating",
             "Meandering", "Metamorphosing", "Misting", "Moonwalking", "Moseying", "Mulling",
-            "Mustering", "Musing", "Nebulizing", "Nesting", "Newspapering", "Noodling",
+            "Mustering", "Nebulizing", "Nesting", "Newspapering", "Noodling",
             "Nucleating", "Orbiting", "Orchestrating", "Osmosing", "Perambulating", "Percolating",
-            "Perusing", "Philosophising", "Photosynthesizing", "Pollinating", "Pondering",
+            "Perusing", "Photosynthesizing", "Pollinating", "Pondering",
             "Pontificating", "Pouncing", "Precipitating", "Prestidigitating", "Proofing",
             "Propagating", "Puttering", "Puzzling", "Quantumizing", "Razzle-dazzling",
             "Razzmatazzing", "Recombobulating", "Reticulating", "Roosting", "Ruminating",
@@ -70,21 +71,28 @@ public final class SpinnerVerbs {
             "Sock-hopping", "Spelunking", "Spinning", "Sprouting", "Stewing", "Sublimating",
             "Swirling", "Swooping", "Symbioting", "Synthesizing", "Tempering", "Thinking",
             "Thundering", "Tinkering", "Tomfoolering", "Topsy-turvying", "Transfiguring",
-            "Transmuting", "Twisting", "Undulating", "Unfurling", "Unravelling", "Vibing",
+            "Transmuting", "Twisting", "Undulating", "Unfurling", "Vibing",
             "Waddling", "Wandering", "Warping", "Whatchamacalliting", "Whirlpooling", "Whirring",
             "Whisking", "Wibbling", "Working", "Wrangling", "Zesting", "Zigzagging"
     );
 
     /**
-     * Still live in the CLI's built-in list despite the name, which makes these the only
-     * words a checkbox can ask us to <em>remove</em> rather than add. Never sent: when they
-     * are wanted, we leave the CLI's own list alone and say nothing.
+     * The deprecated verbs: six still live in the CLI's built-in list despite the name
+     * ({@link #DEPRECATED_BUILT_INS}), and five the CLI has since dropped or respelled
+     * (Canoodling, Channelling, Musing, Philosophising, Unravelling), which reach the Terminal
+     * only by being sent.
      */
     public static final List<String> DEPRECATED = List.of(
+            "Accomplishing", "Actioning", "Actualizing", "Doing", "Effecting", "Processing",
+            "Canoodling", "Channelling", "Musing", "Philosophising", "Unravelling"
+    );
+
+    /** The deprecated verbs the CLI still has built in. */
+    static final List<String> DEPRECATED_BUILT_INS = List.of(
             "Accomplishing", "Actioning", "Actualizing", "Doing", "Effecting", "Processing"
     );
 
-    /** Expansion pack one. No CLI built-ins here, so ticking the box is pure addition. */
+    /** Expansion pack one. One CLI built-in since 2.1.334 ({@link #PACK_ONE_BUILT_INS}). */
     public static final List<String> PACK_ONE = List.of(
             "Absquatulating", "Abstracting", "Brainstorming", "Chock-a-blocking",
             "Compartmentalizing", "Confabulating", "Coruscating", "Crocheting", "Eclipsing",
@@ -96,10 +104,24 @@ public final class SpinnerVerbs {
             "Vulcanizing", "Woolgathering", "Xanthating", "Xeriscaping", "Xylographing", "Zooming"
     );
 
+    /**
+     * The pack-one word the CLI has since built in (2.1.334). Never appended: it would come up
+     * twice as often. While the list is appended to, unticking pack one cannot take it away.
+     */
+    static final List<String> PACK_ONE_BUILT_INS = List.of("Transmogrifying");
+
     /** Expansion pack two. No CLI built-ins. */
     public static final List<String> PACK_TWO = List.of(
             "Fathoming", "Triangulating", "Picturing", "Figuring", "Weighing", "Honing", "Sifting",
             "Untangling", "Reckoning", "Caramelizing onions", "Basking"
+    );
+
+    /**
+     * Expansion pack three: the verbs CLI 2.1.334 added. All of them are CLI built-ins, so like
+     * {@link #DEPRECATED_BUILT_INS} they leave the Terminal only through the replace branch.
+     */
+    public static final List<String> PACK_THREE = List.of(
+            "Kerfuffling", "Onioning", "Philosophizing", "Polishing", "Unraveling"
     );
 
     /** The dank set. No CLI built-ins. */
@@ -198,6 +220,7 @@ public final class SpinnerVerbs {
     private static void addEnabledPacks(Collection<String> out, IPreferenceStore prefs) {
         if (prefs.getBoolean(Constants.PREF_SPINNER_PACK_ONE)) out.addAll(PACK_ONE);
         if (prefs.getBoolean(Constants.PREF_SPINNER_PACK_TWO)) out.addAll(PACK_TWO);
+        if (prefs.getBoolean(Constants.PREF_SPINNER_PACK_THREE)) out.addAll(PACK_THREE);
         if (prefs.getBoolean(Constants.PREF_SPINNER_DANK)) out.addAll(DANK);
         if (prefs.getBoolean(Constants.PREF_SPINNER_VIBECODER)) out.addAll(VIBECODER);
     }
@@ -215,14 +238,16 @@ public final class SpinnerVerbs {
      *     result is their list plus our packs and none of the built-ins they excluded.
      *     Answering with {@code append} would silently turn "only my verbs" into "everything,
      *     plus mine", since a scalar from our file outranks theirs.</li>
-     * <li><b>Deprecated verbs are wanted (the default)</b> — append, which leaves the CLI
-     *     owning its own list, so verbs Anthropic adds in a later release appear without a
-     *     plugin update. Append can only add, which is why the third branch exists.</li>
-     * <li><b>Deprecated verbs are not wanted</b> — the one subtractive case. Those six are CLI
-     *     built-ins, so the only way to take them out of rotation is to replace the list
-     *     wholesale with {@link #UNCLAIMED} (the built-ins minus exactly those six) plus
-     *     whatever else is enabled. The cost is that this branch pins the built-in half of
-     *     the vocabulary to whatever {@code working.js} last captured.</li>
+     * <li><b>Deprecated verbs and expansion pack three are both wanted (the default)</b> —
+     *     append, which leaves the CLI owning its own list, so verbs Anthropic adds in a later
+     *     release appear without a plugin update. Only words the CLI lacks are sent: a
+     *     built-in appended again would come up twice as often. Append can only add, which is
+     *     why the third branch exists.</li>
+     * <li><b>Either is not wanted</b> — the subtractive case. Both boxes hold CLI built-ins
+     *     ({@link #DEPRECATED_BUILT_INS}, {@link #PACK_THREE}), so the only way to take them out
+     *     of rotation is to replace the list wholesale with {@link #UNCLAIMED} plus whatever is
+     *     enabled. The cost is that this branch pins the built-in half of the vocabulary to
+     *     whatever {@code working.js} last captured.</li>
      * </ol>
      *
      * <p><b>We never send the user's own verbs, and we cannot withhold them.</b> The
@@ -250,20 +275,30 @@ public final class SpinnerVerbs {
      * same word twice and rotate it twice as often.
      */
     public static JsonObject settingsJson(IPreferenceStore prefs) {
-        UserVerbs user = readUserVerbs();
+        return settingsJson(prefs, readUserVerbs());
+    }
+
+    /** {@link #settingsJson(IPreferenceStore)} with the user's own {@code spinnerVerbs} given. */
+    static JsonObject settingsJson(IPreferenceStore prefs, UserVerbs user) {
         boolean userReplaces = "replace".equals(user.mode) && !user.verbs.isEmpty();
+        boolean deprecated = prefs.getBoolean(Constants.PREF_SPINNER_DEPRECATED);
 
         LinkedHashSet<String> verbs = new LinkedHashSet<>();
         String mode;
         if (userReplaces) {
             mode = "replace";
             addEnabledPacks(verbs, prefs);
-        } else if (prefs.getBoolean(Constants.PREF_SPINNER_DEPRECATED)) {
+        } else if (deprecated && prefs.getBoolean(Constants.PREF_SPINNER_PACK_THREE)) {
             mode = "append";
+            verbs.addAll(DEPRECATED);
             addEnabledPacks(verbs, prefs);
+            verbs.removeAll(DEPRECATED_BUILT_INS);
+            verbs.removeAll(PACK_THREE);
+            verbs.removeAll(PACK_ONE_BUILT_INS);
         } else {
             mode = "replace";
             verbs.addAll(UNCLAIMED);
+            if (deprecated) verbs.addAll(DEPRECATED);
             addEnabledPacks(verbs, prefs);
         }
 

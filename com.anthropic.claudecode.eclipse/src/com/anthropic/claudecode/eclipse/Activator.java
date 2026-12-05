@@ -179,6 +179,7 @@ public class Activator extends AbstractUIPlugin {
                 @Override
                 public boolean preShutdown(IWorkbench workbench, boolean forced) {
                     disconnectAllTerminals(workbench);
+                    com.anthropic.claudecode.eclipse.ui.ClaudeChangesView.closeAll(workbench);
                     return true;
                 }
                 @Override

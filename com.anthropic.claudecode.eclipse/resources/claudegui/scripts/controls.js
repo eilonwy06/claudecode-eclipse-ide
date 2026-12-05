@@ -11,6 +11,15 @@ function resetIn(ts) {
   if (secs < 86400) return 'in ' + Math.round(secs / 3600) + 'h';
   return 'in ' + Math.round(secs / 86400) + 'd';
 }
+/** "Mon, Dec 7 at 8:00 AM": when a limit resets, as the new look's banner says it. */
+function resetAt(ts) {
+  const d = new Date(ts * 1000);
+  const day = d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+  const time = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  return day + ' at ' + time;
+}
+const USAGE_WARN_ICON = '<svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3"'
+  + ' stroke-linejoin="round" aria-hidden="true"><path d="M8 2.2 14.2 13H1.8z"/><path d="M8 6.4v3.2M8 11.4v.2" stroke-linecap="round"/></svg>';
 window.onRateLimit = function(tabId, json) {   // tabId ignored — usage is account-global
   const el = document.getElementById('usage-warn'); if (!el) return;
   let info = {}; try { info = JSON.parse(json) || {}; } catch (e) { return; }
@@ -28,8 +37,17 @@ window.onRateLimit = function(tabId, json) {   // tabId ignored — usage is acc
   const msg = (pct != null) ? ("You've used " + pct + '% of your ' + scope)
             : (reached ? "You've reached your " + scope : "You're approaching your " + scope);
   el.innerHTML = '<span class="uw-txt"></span><span class="uw-sep"> · </span>'
-    + '<a href="https://claude.ai/settings/usage">View usage</a><span class="uw-x">' + ICONS.X + '</span>';
+    + '<a href="https://claude.ai/settings/usage">View usage</a>'
+    // The new look's layout of the same banner (look.css): a warning sign, the words in bold with
+    // when it resets beside them, and its two links on a line under them.
+    + '<span class="nl-uw"><span class="nl-uw-ic">' + USAGE_WARN_ICON + '</span><span class="nl-uw-body">'
+    +   '<span class="nl-uw-msg"></span><span class="nl-uw-note"></span>'
+    +   '<span class="nl-uw-links"><a class="nl-uw-more" href="https://claude.ai/settings/usage">Get more usage</a>'
+    +   '<a class="nl-uw-view" href="https://claude.ai/settings/usage">View usage</a></span></span></span>'
+    + '<span class="uw-x">' + ICONS.X + '</span>';
   el.querySelector('.uw-txt').textContent = msg + resetTxt;
+  el.querySelector('.nl-uw-msg').textContent = msg;
+  el.querySelector('.nl-uw-note').textContent = info.resetsAt ? ' · resets ' + resetAt(info.resetsAt) : '';
   el.querySelector('.uw-x').onclick = () => { usageDismissed = true; el.classList.remove('show'); };
   el.classList.add('show');
 };
@@ -499,6 +517,7 @@ function setEffort(idx, opts) {
   document.querySelectorAll('.eff-fill').forEach(el => el.style.width = pct + '%');
   document.querySelectorAll('.eff-knob').forEach(el => el.style.left = pct + '%');
   document.querySelectorAll('.eff-lbl').forEach(el => el.textContent = '(' + EFFORT_LABELS[effortIdx] + ')');
+  if (typeof renderLookModelChip === 'function') renderLookModelChip();
   const t = (typeof activeTab === 'function') ? activeTab() : null; if (t) t.effortIdx = effortIdx;
   // Moving to/from xhigh/max flips whether thinking is mandatory — refresh both
   // affordances so the lock appears the moment the stop is reached.

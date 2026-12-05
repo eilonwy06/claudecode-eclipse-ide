@@ -585,7 +585,7 @@ public final class RewindService {
         return Files.readAllLines(p, StandardCharsets.UTF_8);
     }
 
-    private static Path sessionFile(String workspaceRoot, String sessionId) throws Exception {
+    static Path sessionFile(String workspaceRoot, String sessionId) throws Exception {
         if (sessionId == null || sessionId.isEmpty() || sessionId.contains("/")
                 || sessionId.contains("\\") || sessionId.contains(".."))
             throw new Exception("Bad session id.");

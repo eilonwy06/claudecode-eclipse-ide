@@ -162,6 +162,7 @@ function showFallbackModel(t, model) {
 function updateModelLabel() {
   const el = document.getElementById('cur-model');
   if (el) el.textContent = '(' + shownModelLabel() + ')';
+  if (typeof renderLookModelChip === 'function') renderLookModelChip();
   if (typeof ultracodeFollowsModel === 'function') ultracodeFollowsModel();
 }
 function openModelChooser(e) {
@@ -228,6 +229,11 @@ function selectModel(id, opts) {
   const t = activeTab(); if (t) t.fallbackModel = '';
   curModel = id; updateModelLabel(); closeMenus();
   if (t) t.model = id;
+  // Another model compacts at another point: read it again after the next turn, and drop an
+  // autocompact offer made for the old one (autocompact.js).
+  if (t && id !== prev && typeof compactPointMoved === 'function') {
+    compactPointMoved(t); t.autoWindowOffer = undefined; renderAutoWindow();
+  }
   // Mark the switch in the transcript (VSCode behavior) — only mid-conversation.
   if (t && id !== prev && !(opts && opts.noDivider) && !t.pane.querySelector('.welcome')) {
     addModelSwitchDivider(id);

@@ -1,0 +1,286 @@
+/* look.css — The new look (look.js). Every rule here applies only under
+   body[data-look="new"], except the ones that keep the new look's own elements hidden in the
+   classic look, so the classic look is exactly what it was without this file. */
+
+/* ---- hidden in the classic look ---- */
+#nl-mascot { position: fixed; z-index: 45; pointer-events: none; line-height: 0; }
+#nl-mascot[hidden] { display: none; }
+.welcome .wc-nl { display: none; }
+
+
+/* ---- empty conversation: the moon stays in the middle with the wordmark under it, and a
+   second moon peeks over the message box ---- */
+body[data-look="new"] .wc-wordmark,
+body[data-look="new"] .welcome .wc-h { display: none; }
+body[data-look="new"] .welcome .wc-nl { order: 1; }
+body[data-look="new"] .welcome .wc-p,
+body[data-look="new"] .welcome .wc-mcp-tip { order: 2; }
+/* The Terminal tip's text keeps clear of the peeking moon at its right. */
+body[data-look="new"].on-welcome #terminal-tip { padding: 0 84px; }
+body[data-look="new"] .welcome .wc-nl { display: flex; align-items: center; justify-content: center;
+  gap: 6px; font-size: 1.55em; font-weight: 600; margin-bottom: 8px; color: var(--fg); }
+body[data-look="new"] .welcome .wc-nl .wc-word-ic { display: flex; color: var(--accent); }
+body[data-look="new"] .welcome .wc-nl .wc-word-ic svg { width: 20px; height: 20px; }
+
+/* ---- messages: your message's time sits inside its card, top right ---- */
+body[data-look="new"] .turn > .msg-ts-row:has(+ .user-msg) { position: absolute; top: 11px; right: 13px;
+  margin: 0; z-index: 2; pointer-events: none; }
+body[data-look="new"] .turn.pinned-prompt > .msg-ts-row:has(+ .user-msg) { top: 21px; }
+body[data-look="new"] .turn > .msg-ts-row + .user-msg { padding-right: 76px; }
+/* A reply's time goes to the right end of the Copy/Bookmark row under the turn's last reply;
+   the times between the pieces of one reply are left out. */
+body[data-look="new"] .turn > .msg-ts-row:has(+ .a-item.reply) { display: none; }
+body[data-look="new"] .turn > .msg-ts-row:nth-last-child(2):has(+ .a-item.reply) { display: block;
+  position: absolute; right: 2px; bottom: 0; margin: 0; line-height: 16px; }
+body[data-look="new"] .turn > .msg-ts-row:nth-last-child(2):has(+ .a-item.reply)::before { display: none; }
+/* Copy and Bookmark stay under the last reply of a turn, not only on hover. */
+body[data-look="new"] .a-item.reply:not(:has(~ .a-item.reply)) > .a-actions .copy-btn,
+body[data-look="new"] .a-item.reply:not(:has(~ .a-item.reply)) > .a-actions .bm-btn { opacity: 1; }
+
+/* ---- a command's box: "$ command", its output under a line, no IN/OUT labels ---- */
+body[data-look="new"] .io-label { display: none; }
+body[data-look="new"] .io-block pre { padding-left: 10px; }
+body[data-look="new"] .tool-line[data-tname="bash"] .io-item[data-kind="input"] pre::before,
+body[data-look="new"] .tool-line[data-tname="powershell"] .io-item[data-kind="input"] pre::before {
+  content: '$ '; color: var(--fg-faint); }
+
+/* ---- the model and effort, as a chip in the message box's toolbar ---- */
+#nl-model-chip { display: none; }
+body[data-look="new"] #nl-model-chip { display: inline-flex; width: auto; padding: 0 8px; gap: 4px; white-space: nowrap;
+  border-radius: 13px; background: var(--bg-hover); color: var(--fg-soft);
+  font-size: calc(var(--view-font-size, 13px) - 1.5px); cursor: pointer; }
+body[data-look="new"] #nl-model-chip .nl-eff { color: var(--fg-dim); }
+body[data-look="new"] #nl-model-chip:hover { color: var(--fg); }
+
+/* ---- question and permission cards: an accent edge, each choice a bordered button ---- */
+body[data-look="new"] .decision { border-color: var(--accent); }
+body[data-look="new"] .decision .dec-opt { border: 1px solid var(--border); margin-bottom: 6px; }
+body[data-look="new"] .decision .dec-opt:hover,
+body[data-look="new"] .decision .dec-opt.sel { background: var(--bg-hover); color: var(--fg); border-color: var(--fg-dim); }
+body[data-look="new"] .decision .dec-opt:hover .num,
+body[data-look="new"] .decision .dec-opt.sel .num { color: var(--fg-dim); }
+body[data-look="new"] .decision .dec-opt .num { border: 1px solid var(--border); border-radius: 3px; padding: 0 4px;
+  min-width: 0; line-height: 1.4; }
+
+/* ---- a message sent while Claude works: dashed, "Queued" at its right, until its turn ---- */
+body[data-look="new"] .turn.queued-msg > .user-msg { border-style: dashed; background: transparent; padding-right: 76px; }
+body[data-look="new"] .turn.queued-msg > .user-msg::after { content: 'Queued'; position: absolute; right: 12px; top: 50%;
+  transform: translateY(-50%); color: var(--fg-dim); font-size: calc(var(--view-font-size, 13px) - 1.5px); }
+body[data-look="new"] .turn.queued-msg > .msg-ts-row { display: none; }
+
+/* ---- the working line: "13s Herding... thinking · 12 tokens" ---- */
+.working .nl-secs, .working .nl-meta { display: none; }
+body[data-look="new"] .working .nl-secs { display: inline; color: var(--fg-dim); font-weight: 400; margin-right: 4px;
+  font-variant-numeric: tabular-nums; }
+body[data-look="new"] .working .nl-secs:empty { display: none; }
+body[data-look="new"] .working .nl-meta { display: inline; color: var(--fg-dim); font-weight: 400; margin-left: 6px; }
+body[data-look="new"] .working .nl-meta:empty { display: none; }
+
+/* ---- the Agent map: a card across the top of the dimmed page, under the tab strip ---- */
+body[data-look="new"] #agents-win:not(.ap-transcript-mode) { width: calc(100% - 28px); max-width: none;
+  margin-top: calc(var(--nl-head-bottom, 70px) + 6px); }
+
+/* ---- the update banner, over the message box like the view's other banners ---- */
+/* width:100% because its inline-size containment gives it no width of its own here. */
+body[data-look="new"] #composer > #update-banner { width: 100%; align-self: stretch; padding-bottom: 15px;
+  border: 1px solid var(--warn-border); background: color-mix(in srgb, var(--bg-soft), var(--warn-border) 16%); }
+
+/* ---- the model chip's own row in a narrow view (look.js) ---- */
+#nl-model-row { display: none; }
+body[data-look="new"] #nl-model-row:not([hidden]) { display: flex; padding: 0 8px 4px; }
+
+/* ---- a command or agent still going: "Running" at the right of its line ---- */
+body[data-look="new"] .tool-line:is([data-tname="bash"], [data-tname="powershell"], [data-tname="agent"], [data-tname="task"]):not(.pending):has(> .dot:not(.done):not(.red))::after {
+  content: 'Running'; position: absolute; right: 0; top: 0; padding: 0 7px; border-radius: 9px;
+  background: var(--bg-hover); color: var(--fg-soft); font-size: calc(var(--view-font-size, 13px) - 2px); line-height: 18px; }
+body[data-look="new"] .tool-line:is([data-tname="bash"], [data-tname="powershell"], [data-tname="agent"], [data-tname="task"]):not(.pending):has(> .dot:not(.done):not(.red)) {
+  padding-right: 64px; }
+/* The line keeps its text clear of the badge; its boxes still run the full width. */
+body[data-look="new"] .tool-line:is([data-tname="bash"], [data-tname="powershell"], [data-tname="agent"], [data-tname="task"]):not(.pending):has(> .dot:not(.done):not(.red)) > :is(.io-block, .live-out, .card-wrap) {
+  margin-right: -64px; }
+
+/* ---- a queued message's Remove from queue, Edit and Send now, in place of "Queued" on hover ---- */
+.nl-qactions { display: none; }
+body[data-look="new"] .turn.queued-msg > .user-msg .nl-qactions { position: absolute; right: 8px; top: 50%;
+  transform: translateY(-50%); display: none; gap: 2px; z-index: 2; }
+body[data-look="new"] .turn.queued-msg > .user-msg:hover:not([data-qbusy]) .nl-qactions,
+body[data-look="new"] .turn.queued-msg > .user-msg:focus-within:not([data-qbusy]) .nl-qactions { display: flex; }
+body[data-look="new"] .turn.queued-msg > .user-msg:has(.nl-qactions):hover:not([data-qbusy])::after { visibility: hidden; }
+body[data-look="new"] .nl-qact { width: 24px; height: 24px; display: flex; align-items: center; justify-content: center;
+  border-radius: 4px; color: var(--fg-dim); cursor: pointer; }
+body[data-look="new"] .nl-qact:hover { background: var(--bg-hover); color: var(--fg); }
+body[data-look="new"] .nl-qact.remove:hover { color: var(--red); }
+body[data-look="new"] .nl-qact svg { width: 14px; height: 14px; }
+body[data-look="new"] .turn.queued-msg > .user-msg[data-qbusy]::after { content: attr(data-qbusy); }
+
+/* ---- a fold's edits: "Edited a file +1 −1" ---- */
+body[data-look="new"] .tool-fold .tf-count .tf-ins { color: var(--green); margin-left: 6px; }
+body[data-look="new"] .tool-fold .tf-count .tf-del { color: var(--red); margin-left: 4px; }
+body[data-look="new"] .tool-fold .tf-count:has(.tf-ins, .tf-del) { opacity: 1; font-weight: 400; margin-left: 0; }
+
+/* The seconds, the word and the thinking note share one baseline: centring each by its box
+   put the seconds lower, the word's box being taller for its block cursor. The ✷ stays centred. */
+body[data-look="new"] .working { align-items: baseline; }
+body[data-look="new"] .working > .sb { align-self: center; }
+
+/* ---- a finished tool's result at the right end of its line (look.js lookToolSummary) ---- */
+.nl-sum { display: none; }
+body[data-look="new"] .tool-line > .nl-sum { display: inline-flex; gap: 4px; position: absolute; right: 0; top: 0;
+  color: var(--fg-dim); font-size: calc(var(--view-font-size, 13px) - 1.5px); line-height: 1.55; white-space: nowrap; }
+body[data-look="new"] .tool-line > .nl-sum .nl-ins { color: var(--green); }
+body[data-look="new"] .tool-line > .nl-sum .nl-del { color: var(--red); }
+body[data-look="new"] .tool-line.nl-has-sum { padding-right: 110px; }
+body[data-look="new"] .tool-line.nl-has-sum > :is(.io-block, .code-block, .card-wrap, .tool-sub, .live-out) { margin-right: -110px; }
+/* An edit's counts are at the end of its line, so the classic line under it goes. */
+body[data-look="new"] .tool-line.nl-has-sum > .diff-sub { display: none; }
+
+/* ---- a command's box: its command part lights up under the pointer, and either part takes a click ---- */
+body[data-look="new"] .io-block .io-item { cursor: pointer; }
+body[data-look="new"] .io-block .io-item[data-kind="input"]:hover { background: var(--bg-hover); }
+
+/* ---- Focus view: an open fold's steps sit one step in from its line, "Collapse" under the line ---- */
+/* The steps keep the rail where it is (their own line still starts at the left edge, so the
+   rail between items runs straight past them) and only their bullet and words move in. */
+body[data-look="new"] .a-item.fold-member.fold-open { padding-left: 38px; }
+body[data-look="new"] .a-item.fold-member.fold-open > .dot { left: 20px; }
+/* "Collapse" is not a step: no bullet, the rail runs through it, its words line up with the fold line's. */
+body[data-look="new"] .a-item.tool-fold-end > .dot { visibility: hidden; }
+
+/* ---- your message's own actions: plain icons just left of its time, not floating discs ---- */
+body[data-look="new"] .turn > .msg-ts-row + .user-msg .msg-actions { top: 6px; right: 64px; gap: 0; }
+body[data-look="new"] .turn > .msg-ts-row + .user-msg .msg-act { width: 22px; height: 22px; border: none; border-radius: 4px;
+  background: transparent; box-shadow: none; }
+body[data-look="new"] .turn > .msg-ts-row + .user-msg .msg-act:hover { background: var(--bg-hover); }
+
+/* ---- Grep and Glob's count: underlined, a link to the output ---- */
+body[data-look="new"] .tool-line > .nl-sum.nl-link { text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+body[data-look="new"] .tool-line > .nl-sum.nl-link:hover { color: var(--fg); }
+
+/* ---- an agent's prompt box says "Prompt" at its left ---- */
+body[data-look="new"] .tool-line:is([data-tname="agent"], [data-tname="task"]) .io-item[data-kind="input"] .io-label {
+  display: block; flex-basis: auto; padding-right: 4px; font-size: 0; letter-spacing: 0; text-transform: none; }
+body[data-look="new"] .tool-line:is([data-tname="agent"], [data-tname="task"]) .io-item[data-kind="input"] .io-label::before {
+  content: 'Prompt'; font-size: calc(var(--view-font-size, 13px) - 1.5px); color: var(--fg-dim); }
+body[data-look="new"] .tool-line:is([data-tname="agent"], [data-tname="task"]) .io-item[data-kind="input"] pre { padding-left: 4px; }
+
+/* ---- the prompt pinned at the top: cut to two lines, a ⌄ under its time opens it ---- */
+.nl-pin-chev { display: none; }
+body[data-look="new"] .turn.pinned-prompt > .user-msg:not(.nl-pin-open) .body {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; max-height: none; }
+body[data-look="new"] .turn.pinned-prompt > .user-msg:not(.nl-pin-open) .body::after,
+body[data-look="new"] .turn.pinned-prompt > .user-msg:not(.nl-pin-open) .clamp-toggle { display: none; }
+body[data-look="new"] .turn.pinned-prompt > .user-msg > .nl-pin-chev { display: flex; position: absolute; right: 10px; bottom: 8px;
+  width: 20px; height: 20px; align-items: center; justify-content: center; border-radius: 4px; color: var(--fg-dim); cursor: pointer; }
+body[data-look="new"] .turn.pinned-prompt > .user-msg > .nl-pin-chev:hover { background: var(--bg-hover); color: var(--fg); }
+body[data-look="new"] .turn.pinned-prompt > .user-msg.nl-pin-open > .nl-pin-chev svg { transform: rotate(180deg); }
+
+/* ---- the mode picker: "Shift Tab to switch" in its header, the chosen mode's row tinted ---- */
+.nl-modes-hint { display: none; }
+body[data-look="new"] #modes-menu .nl-modes-hint { display: inline; color: var(--fg-faint); font-size: calc(var(--view-font-size, 13px) - 2.5px); }
+body[data-look="new"] #modes-menu .nl-modes-hint kbd { font: inherit; padding: 0 4px; border: 1px solid var(--border); border-radius: 3px;
+  color: var(--fg-dim); background: var(--bg-soft); }
+body[data-look="new"] #modes-menu .item:has(.check:not([style*="hidden"])) { background: var(--bg-hover); }
+
+/* ---- the command menu: a flat filter field with a line under it, the menu as wide as the message box ---- */
+body[data-look="new"] #actions-slash-filter { width: 100%; margin: 0 0 4px; padding: 8px 12px; border: none;
+  border-bottom: 1px solid var(--border); border-radius: 0; background: transparent; }
+body[data-look="new"] #actions-menu { left: 14px !important; right: 14px; width: auto !important; max-width: none; }
+body[data-look="new"] .turn.pinned-prompt > .user-msg:has(> .nl-pin-chev) { padding-right: 36px; }
+body[data-look="new"] .turn > .msg-ts-row + .user-msg:has(> .nl-pin-chev) { padding-right: 76px; }
+
+/* ---- an MCP tool: "Eclipse MCP · run as", "Request ›" at the right, its result in rows ---- */
+.nl-mcp-name, .nl-req, .nl-kv { display: none; }
+body[data-look="new"] .tool-line[data-mcp="1"] > .tmcp,
+body[data-look="new"] .tool-line[data-mcp="1"] > .tname { display: none; }
+body[data-look="new"] .tool-line[data-mcp="1"] > .nl-mcp-name { display: inline; color: var(--fg); }
+body[data-look="new"] .tool-line[data-mcp="1"] > .nl-mcp-name b { font-weight: 600; }
+body[data-look="new"] .tool-line[data-mcp="1"] > .nl-mcp-name .nl-mcp-mid { color: var(--fg-dim); }
+body[data-look="new"] .tool-line[data-mcp="1"] { padding-right: 90px; }
+body[data-look="new"] .tool-line[data-mcp="1"] > :is(.io-block, .code-block, .card-wrap, .tool-sub) { margin-right: -90px; }
+body[data-look="new"] .tool-line[data-mcp="1"] > .nl-req { display: inline-flex; align-items: center; gap: 2px; position: absolute;
+  right: 0; top: 0; color: var(--fg-dim); font-size: calc(var(--view-font-size, 13px) - 1px); line-height: 1.55; cursor: pointer; }
+body[data-look="new"] .tool-line[data-mcp="1"] > .nl-req:hover { color: var(--fg); }
+body[data-look="new"] .tool-line[data-mcp="1"] > .nl-req .nl-req-chev { display: inline-flex; transition: transform .1s; }
+body[data-look="new"] .tool-line[data-mcp="1"] > .nl-req .nl-req-chev svg { width: 12px; height: 12px; }
+body[data-look="new"] .tool-line[data-mcp="1"].nl-req-open > .nl-req .nl-req-chev { transform: rotate(90deg); }
+/* What was asked shows only once "Request" is opened, labelled IN. */
+body[data-look="new"] .tool-line[data-mcp="1"]:not(.nl-req-open) .io-item[data-kind="input"] { display: none; }
+body[data-look="new"] .tool-line[data-mcp="1"]:not(.nl-req-open) .io-item[data-kind="input"] + .io-item { border-top: none; }
+body[data-look="new"] .tool-line[data-mcp="1"].nl-req-open .io-item[data-kind="input"] .io-label { display: block; }
+body[data-look="new"] .tool-line[data-mcp="1"] .io-item[data-kind="input"]:hover { background: transparent; }
+/* The result as rows: name dim at the left, value on one line. */
+body[data-look="new"] .io-item.nl-has-kv > .io-row { display: none; }
+body[data-look="new"] .io-item.nl-has-kv > .nl-kv { display: block; padding: 8px 12px; }
+body[data-look="new"] .nl-kv-grid { display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: 16px; row-gap: 2px; }
+body[data-look="new"] .nl-kv-k { color: var(--fg-dim); font-size: calc(var(--view-font-size, 13px) - 0.5px); line-height: 1.6; }
+body[data-look="new"] .nl-kv-v { font-family: var(--mono-font-family, 'Cascadia Code','Consolas',monospace); font-size: var(--mono-font-size, 12px);
+  color: var(--fg-soft); line-height: 1.75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body[data-look="new"] .nl-kv-cap { color: var(--fg-dim); font-size: calc(var(--view-font-size, 13px) - 0.5px); margin-bottom: 2px; }
+body[data-look="new"] .nl-kv-tbl { width: 100%; border-collapse: collapse; table-layout: fixed; margin-bottom: 8px; }
+body[data-look="new"] .nl-kv-tbl th { text-align: left; font-weight: 600; color: var(--fg); padding: 3px 12px 3px 0;
+  border-bottom: 1px solid var(--border); font-size: calc(var(--view-font-size, 13px) - 0.5px); }
+body[data-look="new"] .nl-kv-tbl td { vertical-align: top; padding: 3px 12px 3px 0; color: var(--fg-soft); }
+body[data-look="new"] .nl-kv-tbl td > span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  overflow-wrap: anywhere; }
+body[data-look="new"] .nl-kv:not(.open) .nl-kv-more { display: none; }
+body[data-look="new"] .nl-kv-toggle { display: inline-flex; align-items: center; gap: 2px; margin-top: 6px; color: var(--fg-dim);
+  font-size: calc(var(--view-font-size, 13px) - 1.5px); cursor: pointer; }
+body[data-look="new"] .nl-kv-toggle:hover { color: var(--fg); }
+body[data-look="new"] .nl-kv-toggle svg { width: 12px; height: 12px; }
+body[data-look="new"] .nl-kv.open .nl-kv-toggle svg { transform: rotate(180deg); }
+body[data-look="new"] .io-item.nl-has-kv::after { display: none; }
+/* A long queued message's "Show more" sits left of its three buttons, not under them. */
+body[data-look="new"] .turn.queued-msg > .user-msg .clamp-toggle { right: 92px; }
+/* The words sit a little lower, centred on the turning ✷ rather than on its box's baseline. */
+body[data-look="new"] .working > :not(.sb) { position: relative; top: 2px; }
+
+/* ---- the usage-limit banner: a sign, the words in bold with when it resets, two links under them,
+   sitting on the message box's top edge ---- */
+#usage-warn .nl-uw { display: none; }
+body[data-look="new"] #usage-warn > .uw-txt,
+body[data-look="new"] #usage-warn > .uw-sep,
+body[data-look="new"] #usage-warn > a { display: none; }
+body[data-look="new"] #usage-warn { align-items: flex-start; padding: 8px 10px 16px 12px;
+  border-radius: 8px; background: color-mix(in srgb, var(--bg-soft), var(--warn-border) 16%); color: var(--fg); }
+body[data-look="new"] #usage-warn .nl-uw { display: flex; gap: 8px; flex: 1; min-width: 0; }
+body[data-look="new"] #usage-warn .nl-uw-ic { display: flex; flex-shrink: 0; padding-top: 2px; color: var(--warn-fg); }
+body[data-look="new"] #usage-warn .nl-uw-body { min-width: 0; overflow-wrap: anywhere; line-height: 1.45; }
+body[data-look="new"] #usage-warn .nl-uw-msg { font-weight: 600; }
+body[data-look="new"] #usage-warn .nl-uw-note { color: var(--fg); }
+body[data-look="new"] #usage-warn .nl-uw-links { display: flex; gap: 10px; margin-top: 2px; }
+body[data-look="new"] #usage-warn .nl-uw-links a { text-decoration: underline; text-underline-offset: 2px; white-space: nowrap; }
+body[data-look="new"] #usage-warn .nl-uw-more { color: var(--fg); font-weight: 600; }
+body[data-look="new"] #usage-warn .nl-uw-view { color: var(--fg-dim); }
+body[data-look="new"] #usage-warn .uw-x { color: var(--fg-dim); }
+
+/* ---- banners over the message box stack: each one's lower edge tucks under the next, the last
+   one's under the message box (usage, then autocompact, then the browser, then an update) ---- */
+body[data-look="new"] #composer > :is(#usage-warn, #autowindow-banner, #browser-banner, #update-banner) {
+  position: relative; margin-bottom: -8px; border-bottom-style: solid; border-bottom-width: 1px; border-radius: 8px; }
+body[data-look="new"] #composer > #usage-warn { z-index: 1; }
+body[data-look="new"] #composer > #autowindow-banner { z-index: 2; padding-bottom: 16px; }
+body[data-look="new"] #composer > #browser-banner { z-index: 3; }
+body[data-look="new"] #composer > #update-banner { z-index: 4; }
+body[data-look="new"] #composer > #input-wrap { z-index: 5; }
+
+/* ---- the browser banner: a ✓ and green once connected with "Disconnect" beside the words,
+   a turning ring while connecting ---- */
+.nl-bb-ic, .nl-bb-dis { display: none; }
+body[data-look="new"] #browser-banner { justify-content: flex-start; gap: 8px; font-weight: 400; color: var(--fg); }
+body[data-look="new"] #browser-banner .bb-txt { flex: 0 1 auto; }
+body[data-look="new"] #browser-banner .bb-x { margin-left: auto; }
+body[data-look="new"] #browser-banner .nl-bb-ic { display: inline-flex; flex-shrink: 0; width: 14px; height: 14px; border-radius: 50%; }
+body[data-look="new"] #browser-banner[data-status="connected"] { border-color: color-mix(in srgb, var(--fg), var(--green) 45%);
+  background: color-mix(in srgb, var(--bg-soft), var(--green) 16%); }
+body[data-look="new"] #browser-banner[data-status="connected"] .nl-bb-ic { border: 1.3px solid var(--green); position: relative; }
+body[data-look="new"] #browser-banner[data-status="connected"] .nl-bb-ic::after { content: ''; position: absolute; left: 4px; top: 2px;
+  width: 3px; height: 6px; border: solid var(--green); border-width: 0 1.3px 1.3px 0; transform: rotate(45deg); }
+body[data-look="new"] #browser-banner[data-status="connected"] .nl-bb-dis { display: inline; font-weight: 600; text-decoration: underline;
+  text-underline-offset: 2px; cursor: pointer; }
+body[data-look="new"] #browser-banner[data-status="connecting"] .nl-bb-ic { border: 1.5px solid currentColor; border-top-color: transparent;
+  animation: nl-bb-spin .9s linear infinite; }
+body[data-look="new"] #browser-banner[data-status="error"] .nl-bb-ic { display: none; }
+@keyframes nl-bb-spin { to { transform: rotate(360deg); } }
+
+/* ---- the "+12 −3" button is the New Look's alone ---- */
+body:not([data-look="new"]) #changes-btn { display: none; }

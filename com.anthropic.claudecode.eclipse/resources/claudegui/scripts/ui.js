@@ -467,6 +467,7 @@ function setStreaming(v) {
   // it here too means no future turn-ending path can forget to.
   if (!v && typeof stopWorkingFor === 'function') stopWorkingFor(t);
   syncComposer();
+  if (typeof renderAutoWindow === 'function') renderAutoWindow();  // the autocompact offer waits for the turn
   if (typeof updateCachePill === 'function') updateCachePill();   // a turn under way is using the cache
   // What was waiting for the turn to end (/copy typed while Claude was replying).
   if (!v && t && t.afterTurn) {
