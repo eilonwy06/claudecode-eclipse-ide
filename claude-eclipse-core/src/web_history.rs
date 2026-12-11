@@ -436,6 +436,8 @@ fn get_once(url: &str, token: &Secret) -> Result<String, RawError> {
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_connect(Some(std::time::Duration::from_secs(CONNECT_TIMEOUT_SECS)))
         .timeout_global(Some(std::time::Duration::from_secs(CALL_TIMEOUT_SECS)))
+        // OS trust store, so TLS-inspecting corporate proxies with a locally trusted root are accepted.
+        .tls_config(ureq::tls::TlsConfig::builder().root_certs(ureq::tls::RootCerts::PlatformVerifier).build())
         .build()
         .into();
 
