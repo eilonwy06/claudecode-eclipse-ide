@@ -196,6 +196,10 @@ pub fn no_capture_device() -> bool {
     false
 }
 
+/// The capture backend's runtime error for the current take, reported when the take
+/// ends: otherwise a failing device just stops the take, silently and empty.
+static CAPTURE_ERROR: Mutex<Option<String>> = Mutex::new(None);
+
 /// Opens the microphone. The returned stream must be kept alive to keep
 /// capturing; samples land in `sink` as mono f32 at the returned rate.
 #[cfg(any(target_os = "windows", target_os = "macos"))]
@@ -214,7 +218,15 @@ fn open_microphone(
     let channels = cfg.channels() as usize;
     let cap = rate as usize * MAX_TAKE.as_secs() as usize;
 
-    let on_err = move |_e| recording.store(false, Ordering::SeqCst);
+    let on_err = move |e: cpal::Error| {
+        // Advisory kinds leave the stream running: a refused real-time promotion
+        // (common on managed Windows machines) must not end the take.
+        if matches!(e.kind(), cpal::ErrorKind::RealtimeDenied | cpal::ErrorKind::Xrun | cpal::ErrorKind::DeviceChanged) {
+            return;
+        }
+        *CAPTURE_ERROR.lock().unwrap() = Some(e.to_string());
+        recording.store(false, Ordering::SeqCst);
+    };
     // Downmix and nothing else: this is the audio thread, where anything slow
     // is a dropout.
     let stream = device
@@ -364,6 +376,7 @@ async fn run_take(
         .await
         .map_err(|e| format!("send: {e}"))?;
 
+    CAPTURE_ERROR.lock().unwrap().take();
     let (stream, device_rate) = open_microphone(pcm.clone(), recording.clone())?;
     if let Some(h) = hooks {
         h.log(&format!("[voice] mic open at {device_rate} Hz"));
@@ -460,7 +473,10 @@ async fn run_take(
             h.str_call("onSttFinal", &pending);
         }
     }
-    Ok(())
+    match CAPTURE_ERROR.lock().unwrap().take() {
+        Some(e) => Err(format!("microphone stopped: {e}")),
+        None => Ok(()),
+    }
 }
 
 /// Applies one server frame. Returns true when it was a `TranscriptEndpoint`.
