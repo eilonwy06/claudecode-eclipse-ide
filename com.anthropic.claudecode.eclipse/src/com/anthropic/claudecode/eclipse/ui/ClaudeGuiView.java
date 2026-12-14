@@ -3015,7 +3015,8 @@ public class ClaudeGuiView extends ViewPart implements IShowInTarget {
     /** Applies a change to "Enable focus view by default" at once, as Focus view's own toggle does. */
     private void registerFocusViewPrefListener() {
         focusViewPrefListener = event -> {
-            if (com.anthropic.claudecode.eclipse.Constants.PREF_GUI_LOOK.equals(event.getProperty())) {
+            if (com.anthropic.claudecode.eclipse.Constants.PREF_GUI_LOOK.equals(event.getProperty())
+                    || com.anthropic.claudecode.eclipse.Constants.PREF_TIME_DISPLAY.equals(event.getProperty())) {
                 Display.getDefault().asyncExec(this::pushLook);
                 return;
             }
@@ -5563,13 +5564,16 @@ public class ClaudeGuiView extends ViewPart implements IShowInTarget {
     }
 
     /** Lays the page out in the classic or the new look, as the "New Look" preference says
-     *  (Automatic is the classic look). Sent when the page has loaded and when the preference
+     *  (Automatic is the classic look), and says when the new one shows the times. Sent when the page has loaded and when the preference
      *  is changed. */
     private void pushLook() {
         if (browser == null || browser.isDisposed() || !pageLoaded) return;
         boolean isNew = com.anthropic.claudecode.eclipse.Constants.LOOK_ON.equals(Activator.getDefault()
                 .getPreferenceStore().getString(com.anthropic.claudecode.eclipse.Constants.PREF_GUI_LOOK));
-        browser.execute("window.onLook && window.onLook('" + (isNew ? "new" : "classic") + "')");
+        boolean always = com.anthropic.claudecode.eclipse.Constants.TIME_DISPLAY_ALWAYS.equals(Activator.getDefault()
+                .getPreferenceStore().getString(com.anthropic.claudecode.eclipse.Constants.PREF_TIME_DISPLAY));
+        browser.execute("window.onTimeDisplay && window.onTimeDisplay('" + (always ? "always" : "hover") + "');"
+                + "window.onLook && window.onLook('" + (isNew ? "new" : "classic") + "')");
     }
 
     private static int lastReopenEventTime = -1;

@@ -23,6 +23,7 @@ mod save_hook;
 mod server;
 mod session;
 mod shell_env;
+mod sideload;
 mod stdio_log;
 mod stt;
 #[cfg(any(target_os = "linux", target_os = "freebsd"))]
@@ -67,6 +68,17 @@ static LIVE_AUTO_MODE: AtomicBool = AtomicBool::new(false);
 
 pub(crate) fn live_auto_mode() -> bool {
     LIVE_AUTO_MODE.load(Ordering::Relaxed)
+}
+
+// ---------------------------------------------------------------------------
+// Whether a chat process is launched with the plug-in's MCP tools — set from Java
+// via setChatMcpTools(). Defaults to on, as the preference does.
+// ---------------------------------------------------------------------------
+
+static CHAT_MCP_TOOLS: AtomicBool = AtomicBool::new(true);
+
+pub(crate) fn chat_mcp_tools() -> bool {
+    CHAT_MCP_TOOLS.load(Ordering::Relaxed)
 }
 
 pub(crate) fn java_vm() -> Arc<jni::JavaVM> {
@@ -1922,6 +1934,19 @@ pub extern "system" fn Java_com_anthropic_claudecode_eclipse_NativeCore_setLiveA
         LIVE_AUTO_MODE.store(enabled != 0, Ordering::Relaxed);
     }));
     finish_export(&mut env, "setLiveAutoMode", result, ())
+}
+
+/// Whether chat processes are launched with the plug-in's MCP tools.
+#[no_mangle]
+pub extern "system" fn Java_com_anthropic_claudecode_eclipse_NativeCore_setChatMcpTools(
+    mut env: JNIEnv,
+    _class: JClass,
+    enabled: jboolean,
+) {
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        CHAT_MCP_TOOLS.store(enabled != 0, Ordering::Relaxed);
+    }));
+    finish_export(&mut env, "setChatMcpTools", result, ())
 }
 
 /// The `hooks` setting for a Claude Terminal session as JSON, the same one the chat's own

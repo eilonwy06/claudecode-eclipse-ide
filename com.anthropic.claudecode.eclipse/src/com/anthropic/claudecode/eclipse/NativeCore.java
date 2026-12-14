@@ -1156,6 +1156,13 @@ public final class NativeCore {
     public static native void setLiveAutoMode(boolean enabled);
 
     /**
+     * Whether chat processes are launched with the plug-in's MCP tools — the
+     * {@link Constants#PREF_GUI_MCP_TOOLS} preference. Applies to conversations started
+     * after the call; the ones already running keep what they launched with.
+     */
+    public static native void setChatMcpTools(boolean enabled);
+
+    /**
      * The hook that reports a conversation's permission mode before each eclipseTerminal
      * call, for a Claude Terminal session: the JSON of the {@code hooks} setting, or an
      * empty string when the session cannot enter bypass permissions mode

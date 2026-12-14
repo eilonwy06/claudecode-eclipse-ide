@@ -351,6 +351,7 @@ function applyViewFont(kind, f, basePx, generic) {
 window.onFonts = (view, mono) => {
   const v = applyViewFont('view', view, VIEW_FONT_BASE_PX, 'sans-serif');
   const m = applyViewFont('mono', mono, MONO_FONT_BASE_PX, 'monospace');
+  if (typeof lookIsNew === 'function' && lookIsNew()) lookRepin();   // the message cards' lines are another height now
   try { if (window.__ccDebug && window._debugLog) window._debugLog('[FONT] view: ' + v + ' | monospace: ' + m); } catch (e) {}
 };
 

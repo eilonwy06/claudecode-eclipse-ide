@@ -87,6 +87,11 @@ struct ChatState {
     /// says each one ran or was taken back. Their `command_lifecycle` events are the page's
     /// (Queued, Delete, Edit, Send now), never a message from another device.
     own_commands: std::collections::HashSet<String>,
+    /// Whether this tab has been told that it runs without the Eclipse tools (sideload.rs).
+    told_no_tools: bool,
+    /// [`ChatManager::spawn_lock`], for a reader that replaces its own process
+    /// ([`start_without_server`]).
+    spawn_lock: Arc<Mutex<()>>,
     /// FreeBSD: how many times in a row [`watch_for_hang`] has restarted this tab's CLI
     /// without the replacement getting anywhere before it froze too. Restarting is
     /// given up on once that keeps happening; any progress starts the count again.
@@ -94,14 +99,15 @@ struct ChatState {
     hang_streak: u32,
 }
 
-/// FreeBSD: what [`watch_for_hang`] needs to start a replacement for a frozen CLI
-/// on its own, with no message from the GUI to carry these.
-#[cfg(target_os = "freebsd")]
+/// What it takes to start a replacement for a process with no message from the GUI to
+/// carry these: one whose launch an organization refused ([`start_without_server`]), or on
+/// FreeBSD one that froze ([`watch_for_hang`]).
 struct Respawn {
     claude_cmd: String,
     workspace_root: String,
     mcp_port: u16,
     mcp_auth_token: String,
+    continue_interrupted: bool,
     java_vm: Arc<jni::JavaVM>,
     callbacks: Arc<jni::objects::GlobalRef>,
 }
@@ -167,9 +173,12 @@ struct ProcHandle {
     /// frozen, so the reader's EOF says that instead of "exited unexpectedly".
     #[cfg(target_os = "freebsd")]
     frozen: AtomicBool,
-    /// FreeBSD: how this process was started, for [`recover_from_hang`].
-    #[cfg(target_os = "freebsd")]
+    /// How this process was started, for a replacement ([`Respawn`]).
     respawn: Respawn,
+    /// Whether its launch named our MCP server, which an organization can refuse (sideload.rs).
+    named_server: bool,
+    /// What was written to it before it first said anything.
+    unheard: crate::sideload::Unheard,
     /// FreeBSD: the user messages written to this process, as (stdin line, text), so
     /// the ones it never recorded can be sent to its replacement ([`unrecorded_messages`]).
     #[cfg(target_os = "freebsd")]
@@ -191,6 +200,7 @@ struct ProcHandle {
 
 impl ProcHandle {
     fn write_line(&self, line: &str) -> std::io::Result<()> {
+        self.unheard.note(line);
         let mut guard = self.stdin.lock().unwrap();
         let stdin = guard
             .as_mut()
@@ -793,6 +803,7 @@ pub struct ChatManager {
 
 impl ChatManager {
     pub fn new() -> Self {
+        let spawn_lock = Arc::new(Mutex::new(()));
         ChatManager {
             state: Arc::new(Mutex::new(ChatState {
                 has_session: false,
@@ -808,11 +819,13 @@ impl ChatManager {
                 cancelled_cards: std::collections::HashSet::new(),
                 agent_tasks: AgentTasks::new(),
                 own_commands: std::collections::HashSet::new(),
+                told_no_tools: false,
+                spawn_lock: Arc::clone(&spawn_lock),
                 #[cfg(target_os = "freebsd")]
                 hang_streak: 0,
             })),
             callbacks: Arc::new(Mutex::new(None)),
-            spawn_lock: Arc::new(Mutex::new(())),
+            spawn_lock,
         }
     }
 
@@ -2001,25 +2014,18 @@ fn spawn_persistent(
         ultracode,
         crate::save_hook::launch_hooks_for(can_enter_bypass, claude_cmd, mcp_port),
     ));
+    // Left out when switched off in the preferences, and once an organization's settings have
+    // refused it (sideload.rs).
+    let (tools_wanted, refused) = (crate::chat_mcp_tools(), crate::sideload::refused());
+    let named_server = crate::sideload::names_server(mcp_port, tools_wanted, refused);
     if mcp_port > 0 {
         // Keep the eclipse MCP server registered so its IDE tools stay available
         // to the chat exactly as before.
-        let cfg = format!(
+        let cfg = named_server.then(|| mcp_config_value(mcp_port, format!(
             r#"{{"mcpServers":{{"eclipse":{{"type":"sse","url":"http://127.0.0.1:{}/sse"}}}}}}"#,
             mcp_port
-        );
-        cmd_args.push("--mcp-config".into());
-        cmd_args.push(mcp_config_value(mcp_port, cfg));
-
-        // Blocking diff tools stay disallowed (the approval card + DiffPreview
-        // handle edits). The legacy question shim is superseded here: questions
-        // now flow through the built-in AskUserQuestion via the control channel.
-        // The real diff tools are the qualified MCP names; a bare "openDiff" is
-        // not a known tool and the CLI warns on it ("matches no known tool").
-        cmd_args.push("--disallowed-tools".into());
-        cmd_args.push("mcp__ide__openDiff".into());
-        cmd_args.push("mcp__eclipse__openDiff".into());
-        cmd_args.push("mcp__eclipse__askUserQuestion".into());
+        )));
+        cmd_args.extend(crate::sideload::server_args(cfg));
     }
     if !resume_id.is_empty() {
         cmd_args.push("--resume".into());
@@ -2119,15 +2125,17 @@ fn spawn_persistent(
         last_output: AtomicU64::new(epoch_secs()),
         #[cfg(target_os = "freebsd")]
         frozen: AtomicBool::new(false),
-        #[cfg(target_os = "freebsd")]
         respawn: Respawn {
             claude_cmd: claude_cmd.to_string(),
             workspace_root: workspace_root.to_string(),
             mcp_port,
             mcp_auth_token: mcp_auth_token.to_string(),
+            continue_interrupted,
             java_vm: Arc::clone(&java_vm),
             callbacks: Arc::clone(&callbacks),
         },
+        named_server,
+        unheard: crate::sideload::Unheard::default(),
         #[cfg(target_os = "freebsd")]
         sent: Mutex::new(Vec::new()),
         #[cfg(target_os = "freebsd")]
@@ -2148,14 +2156,26 @@ fn spawn_persistent(
     if ultracode {
         let _ = proc.write_line(&ultracode_check_line());
     }
+    // From here on it is the conversation's, and owed to a replacement if this one is refused.
+    if named_server {
+        proc.unheard.start();
+    }
+    if crate::sideload::owes_notice(mcp_port, tools_wanted, refused)
+        && !std::mem::replace(&mut state.lock().unwrap().told_no_tools, true)
+    {
+        fire_string(&java_vm, &callbacks, "onNotice", crate::sideload::NOTICE);
+    }
 
-    // Stderr drain (surfaced only if the process dies mid-turn).
+    // Stderr drain (surfaced only if the process dies mid-turn). Its sender is dropped when
+    // all of it has been read, which can be a moment after stdout's end.
     let stderr_buf = Arc::new(Mutex::new(String::new()));
+    let (stderr_open, stderr_done) = std::sync::mpsc::channel::<()>();
     {
         let buf = Arc::clone(&stderr_buf);
         std::thread::Builder::new()
             .name("claude-chat-stderr".into())
             .spawn(move || {
+                let _open = stderr_open;
                 let mut reader = BufReader::new(stderr_stream);
                 let mut line = String::new();
                 while let Ok(n) = reader.read_line(&mut line) {
@@ -2187,7 +2207,7 @@ fn spawn_persistent(
         let proc = Arc::clone(&proc);
         std::thread::Builder::new()
             .name("claude-chat-reader".into())
-            .spawn(move || reader_loop(proc, state, java_vm, callbacks, stderr_buf, stdout))
+            .spawn(move || reader_loop(proc, state, java_vm, callbacks, stderr_buf, stderr_done, stdout))
             .ok();
     }
 
@@ -2309,6 +2329,70 @@ fn watch_for_hang(proc: Arc<ProcHandle>, state: Arc<Mutex<ChatState>>) {
             return;
         }
         parked_before = parked;
+    }
+}
+
+/// Replaces a process whose launch was refused for naming our MCP server (sideload.rs) with one
+/// that does not name it, and gives that one everything the refused one was written and never
+/// read. An open turn stays open throughout: the GUI keeps its spinner, and the new process
+/// answers into the same callbacks.
+fn start_without_server(old: &Arc<ProcHandle>, state: &Arc<Mutex<ChatState>>) {
+    // Before the lock: whoever holds it and starts a process now starts one that can run.
+    crate::sideload::note_refused();
+    let spawn_lock = Arc::clone(&state.lock().unwrap().spawn_lock);
+    let _spawning = spawn_lock.lock().unwrap();
+    let unheard = old.unheard.take();
+    if crate::is_debug() {
+        crate::elog!("[sideload] --mcp-config refused by managed settings; starting again without the Eclipse \
+                      server ({} line(s) sent again)", unheard.len());
+    }
+    old.alive.store(false, Ordering::Relaxed);
+    let current = state.lock().unwrap().proc.clone();
+    let p = match current {
+        // The tab was closed or reset in the meantime.
+        None => return,
+        // A send or a setting change got in first and has started the replacement.
+        Some(p) if !Arc::ptr_eq(&p, old) => p,
+        Some(_) => {
+            let r = &old.respawn;
+            let live = old.live.lock().unwrap().clone();
+            match spawn_persistent(
+                &r.claude_cmd, &r.workspace_root, r.mcp_port, &r.mcp_auth_token, &old.spawn_resume,
+                &live.perm_mode, &live.effort, &live.model, &live.thinking, live.ultracode,
+                old.spawn_sig.clone(), r.continue_interrupted, Arc::clone(state),
+                Arc::clone(&r.java_vm), Arc::clone(&r.callbacks),
+            ) {
+                Ok(p) => {
+                    state.lock().unwrap().proc = Some(Arc::clone(&p));
+                    p
+                }
+                Err(e) => {
+                    fire_string(&r.java_vm, &r.callbacks, "onError", &format!("Failed to launch Claude: {}", e));
+                    let was_awaiting = {
+                        let mut s = state.lock().unwrap();
+                        s.proc = None;
+                        std::mem::replace(&mut s.awaiting, false)
+                    };
+                    if was_awaiting {
+                        fire_void(&r.java_vm, &r.callbacks, "onStreamEnd");
+                    }
+                    return;
+                }
+            }
+        }
+    };
+    // The browser's switch-on is among the lines: its reply is this process's to take.
+    if old.chrome_enabled.swap(false, Ordering::SeqCst) {
+        p.chrome_enabled.store(true, Ordering::SeqCst);
+    }
+    #[cfg(target_os = "freebsd")]
+    {
+        p.rc_switching_on.store(old.rc_switching_on.load(Ordering::Relaxed), Ordering::Relaxed);
+        p.sent.lock().unwrap().extend(old.sent.lock().unwrap().drain(..));
+    }
+    for line in unheard {
+        // A failed write surfaces as the new reader's EOF, like any dead process.
+        let _ = p.write_line(&line);
     }
 }
 
@@ -2450,8 +2534,11 @@ fn reader_loop(
     java_vm: Arc<jni::JavaVM>,
     callbacks: Arc<jni::objects::GlobalRef>,
     stderr_buf: Arc<Mutex<String>>,
+    stderr_done: std::sync::mpsc::Receiver<()>,
     stdout: std::process::ChildStdout,
 ) {
+    // Whether the CLI has said anything: one whose launch is refused ends without a word here.
+    let mut spoke = false;
     let reader = BufReader::new(stdout);
     // See run_turn's own declaration of this for why it's keyed per lineage, not a bare pair.
     let mut cursors: std::collections::HashMap<String, (usize, usize, u64)> = std::collections::HashMap::new();
@@ -2481,6 +2568,10 @@ fn reader_loop(
             Ok(v) => v,
             Err(_) => continue,
         };
+        if !spoke {
+            spoke = true;
+            proc.unheard.heard();
+        }
         #[cfg(target_os = "freebsd")]
         if event["type"] == "stream_event" {
             proc.progressed.store(true, Ordering::Relaxed);
@@ -2909,6 +3000,18 @@ fn reader_loop(
 
         process_event_value(&event, &java_vm, &callbacks, &mut cursors, &mut tokens);
         queue_fdescfs_diagnosis(&event, &proc, &java_vm, &callbacks);
+    }
+
+    // EOF without a word, because the organization's settings refuse a launch that names our
+    // server: the conversation goes on in a process that does not. Asked before anything else
+    // is made of the exit, and also when a send has retired the dead process meanwhile.
+    if !spoke && proc.named_server {
+        let _ = stderr_done.recv_timeout(std::time::Duration::from_secs(2));
+        let refused = crate::sideload::is_refusal(&stderr_buf.lock().unwrap());
+        if refused {
+            start_without_server(&proc, &state);
+            return;
+        }
     }
 
     // EOF. Distinguish an INTENTIONAL kill (respawn on settings/tab change, reset,

@@ -162,7 +162,10 @@ function observePane(pane) { paneResizeObserver.observe(pane); }
    banner, the composer growing as a multi-line message is typed — and with nothing arriving the
    view would stay where it was, its last lines cut off until the next one streams in. Following
    the bottom means following that too. */
-new ResizeObserver(() => { if (followTail) pinToBottom(); }).observe(messagesEl);
+new ResizeObserver(() => {
+  if (typeof lookWidthChanged === 'function') lookWidthChanged();   // the new look's message cards fit their width
+  if (followTail) pinToBottom();
+}).observe(messagesEl);
 /** Exactly ONE user turn is ever pinned at a time — the most recent one that has already
  *  scrolled up to (or past) #messages' own top edge. Plain CSS `position: sticky` on every
  *  user turn independently can't express this: two turns sharing the same `top: 0` each
@@ -176,7 +179,10 @@ function updatePinnedPrompt() {
   const t = activeTab(); if (!t || !t.pane) return false;
   const turns = t.pane.querySelectorAll(':scope > .turn');
   const containerTop = messagesEl.getBoundingClientRect().top;
-  let active = null;
+  const isNew = typeof lookIsNew === 'function' && lookIsNew();
+  // The new look keeps its gap over the pinned card, so its card is caught that much lower.
+  const line = containerTop + 1 + (isNew ? LOOK_PIN_GAP : 0);
+  let active = null, next = null;
   for (let i = turns.length - 1; i >= 0; i--) {
     if (!turns[i].querySelector(':scope > .user-msg')) continue;
     // Reads the turn's CURRENT (possibly still sticky-from-last-pass) position — fine
@@ -184,16 +190,21 @@ function updatePinnedPrompt() {
     // keeps winning; a turn that should no longer be pinned reports its true, now-lower
     // in-flow position (once un-pinned it's a plain block again) and loses to whichever
     // later turn has since crossed the same threshold.
-    if (turns[i].getBoundingClientRect().top <= containerTop + 1) { active = turns[i]; break; }
+    if (turns[i].getBoundingClientRect().top <= line) { active = turns[i]; break; }
+    next = turns[i];
   }
+  // In the new look a tall card is pinned only once it has slid up as far as its two lines (look.js).
+  if (isNew && active && !lookPinReached(active, containerTop)) active = null;
   let changed = false;
   turns.forEach(turn => {
     const on = turn === active;
     if (turn.classList.contains('pinned-prompt') !== on) {
+      if (on && isNew) lookPin(turn);   // measured as it stands in the conversation, before the class changes it
       turn.classList.toggle('pinned-prompt', on); changed = true;
-      if (on && typeof lookPinnedChanged === 'function') lookPinnedChanged(turn);   // the new look's ⌄
+      if (!on && turn._pin) lookUnpin(turn);
     }
   });
+  if (isNew && active) lookPushOut(active, next, containerTop);
   return changed;
 }
 /** Scrolls to the very bottom, then brings the pinned prompt up to date. Pinning a prompt
@@ -339,6 +350,7 @@ function addUserMessage(text, ctx, images, id, ts, pane, ctxTarget) {
   const tsEl = makeTimeLabel(ts);
   if (tsEl) { const row = document.createElement('div'); row.className = 'msg-ts-row'; row.appendChild(tsEl); turn.appendChild(row); }
   const box = document.createElement('div'); box.className = 'user-msg';
+  if (typeof lookCardClicked === 'function') box.addEventListener('click', lookCardClicked);
   if (id) box.dataset.mid = id;
   box._rawText = text || '';   // what Up/Down in the composer recalls (the body may render mention chips)
   box.appendChild(makeMsgActions());
@@ -378,7 +390,9 @@ function addUserMessage(text, ctx, images, id, ts, pane, ctxTarget) {
     // clientHeight only differs from scrollHeight once something is actually capping it —
     // measuring first (the original bug here) always saw them equal, since nothing had
     // constrained the height yet, so nothing ever counted as overflowing.
-    measureLater(() => body.classList.add('clampable'), () => body.scrollHeight > body.clientHeight + 2, over => {
+    // Two lines (the 3.1em of the rule) whichever look is on: the new look shows three and
+    // leaves the buttons out where that is enough (lookSyncClamp), and looks can be switched.
+    measureLater(() => body.classList.add('clampable'), () => body.scrollHeight > 3.1 * parseFloat(getComputedStyle(body).fontSize) + 2, over => {
       if (!over) { body.classList.remove('clampable'); return; }
       const more = document.createElement('button');
       more.type = 'button'; more.className = 'clamp-toggle more'; more.textContent = 'Show more';
@@ -386,11 +400,14 @@ function addUserMessage(text, ctx, images, id, ts, pane, ctxTarget) {
       const less = document.createElement('button');
       less.type = 'button'; less.className = 'clamp-toggle less'; less.textContent = 'Show less';
       less.onclick = () => box.classList.remove('expanded');
+      [more, less].forEach(b => b.insertAdjacentHTML('beforeend', '<span class="nl-chev">' + ICONS.CHEVRONDOWN + '</span>'));
       box.appendChild(more); box.appendChild(less);
+      if (typeof lookSyncClamp === 'function') lookSyncClamp([box]);
     }, body);
   }
   turn.appendChild(box); pane.appendChild(turn);
   if (tsEl) regroupDays(pane);
+  if (typeof lookNewestReply === 'function') lookNewestReply(pane);
   // force only with Smart Scroll Lock on: by default, with the lock armed, sending must
   // not move the view either — the lock means "leave my scroll position alone" without
   // exception, being thrown to the bottom by your own message is the same interruption

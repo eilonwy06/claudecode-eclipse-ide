@@ -181,7 +181,7 @@ Claude has access to the following MCP tools, which it invokes automatically:
 
 ‡ Present only when the plug-in it drives is installed: Eclipse's File Search for `workspaceSearch`, the Plug-in Development Environment (PDE) for `targetPlatform`, Maven integration (m2e) for `mavenUpdate`, EclEmma (Java Code Coverage) for `coverage`, the C/C++ Development Tools (CDT) for `cIndex`, and PyDev for `pydevCode`.
 
-In the Claude Terminal these tools are available while **Enable MCP tools integration** is ticked in the preferences, which it is by default.
+In each view these tools are available while that view's **Enable MCP tools integration** is ticked in the preferences, which it is by default.
 
 ### Configuration
 
@@ -216,7 +216,8 @@ Go to **Window → Preferences → Claude Code** to configure:
 
 | Setting | Default | Description |
 |---|---|---|
-| New Look | Automatic | Try the new look of the Claude Code panel. **On** shows the `+12 −3` changes button in the tab strip; puts the model and effort in the message box (on a row of its own in a narrow view); the time at the end of a reply beside Copy and Bookmark; a command as `$ command` with a **Running** badge while it runs; Focus view folds worded by what they did ("Read 2 files, edited a file +2 −1"); a message sent while Claude works marked **Queued**, with **Remove from queue**, **Edit** (back into the message box) and **Send now** (stops what Claude is doing) on hover; the working line with the seconds and thinking tokens; banners stacked over the message box (the usage-limit one with **Get more usage** and **View usage**, the browser one with **Disconnect**); the Agent map under the header; question cards with an accent edge; and a moon peeking over the message box on an empty conversation and over question cards. **Automatic** uses the look the plug-in shows by default, the classic one. Applies at once |
+| Enable MCP tools integration | On | Gives Claude in the Claude Code view the plugin's MCP tools — see [What Claude Can Do in Eclipse](#what-claude-can-do-in-eclipse). Applies to conversations started after the change |
+| New Look | Automatic | Try the new look of the Claude Code panel. **On** shows the `+12 −3` changes button in the tab strip; the time at the end of a reply beside Copy and Bookmark; a command as `$ command` with a **Running** badge while it runs; Focus view folds worded by what they did ("Read 2 files, edited a file +2 −1"); a message sent while Claude works marked **Queued**, with **Remove from queue**, **Edit** (back into the message box) and **Send now** (stops what Claude is doing) on hover; the working line with the seconds and thinking tokens; banners stacked over the message box (the usage-limit one with **Get more usage** and **View usage**, the browser one with **Disconnect**); the Agent map under the header; question cards with an accent edge; and a moon peeking over the message box on an empty conversation and over question cards. **Automatic** uses the look the plug-in shows by default, the classic one. Applies at once |
 | Enable focus view by default | Off | Start the Claude Code view in Focus view: each run of tool calls and thinking folds into one line. The Command menu's Focus view and `Ctrl+Alt+F` switch it while the view is open |
 | Enable Speech-to-text (STT) [Experimental] | On | Dictation in the Claude Code view |
 | Enable Speech-to-text (STT) for Mac [Experimental] | Off | macOS only: dictation there is opt-in |
@@ -224,6 +225,7 @@ Go to **Window → Preferences → Claude Code** to configure:
 | Smart Scroll Lock | Off | Still jump to the bottom for your own actions while Scroll Lock is on |
 | Start a tool's input, output and diff cards | Showing a few lines | Hidden (only the tool line; its arrow shows them), collapsed to one line, a few lines, or everything. Bash commands, file edits, search results, agents and web tools can each have their own start; the rest follow this one. Each card's own buttons and the arrow move it between the views from there |
 | Show the time above your messages and Claude's replies | Off | A small local-time line above each message you sent and each of Claude's replies, the full date and time on hover, and one divider at the start of each day, in live conversations and in history loaded from disk |
+| Show the time in the New Look | On hover | When the New Look shows the time on your messages and Claude's replies: on hover, or always |
 | Hide the root directories row | Off | Removes the working-folder picker, its collapsed stand-in and its toolbar toggle — for anyone who only ever works in one folder |
 | Hide messages from before a compaction | On | Hides everything above a conversation's last compaction; unticked, it is kept under one collapsed line |
 

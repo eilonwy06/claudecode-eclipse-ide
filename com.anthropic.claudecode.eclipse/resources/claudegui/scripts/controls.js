@@ -517,7 +517,6 @@ function setEffort(idx, opts) {
   document.querySelectorAll('.eff-fill').forEach(el => el.style.width = pct + '%');
   document.querySelectorAll('.eff-knob').forEach(el => el.style.left = pct + '%');
   document.querySelectorAll('.eff-lbl').forEach(el => el.textContent = '(' + EFFORT_LABELS[effortIdx] + ')');
-  if (typeof renderLookModelChip === 'function') renderLookModelChip();
   const t = (typeof activeTab === 'function') ? activeTab() : null; if (t) t.effortIdx = effortIdx;
   // Moving to/from xhigh/max flips whether thinking is mandatory — refresh both
   // affordances so the lock appears the moment the stop is reached.

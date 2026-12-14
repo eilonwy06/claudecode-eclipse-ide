@@ -32,6 +32,7 @@ public class ClaudePreferenceInitializer extends AbstractPreferenceInitializer {
         store.setDefault(Constants.PREF_THINKING_DEFAULT, true);
         store.setDefault(Constants.PREF_TERMINAL_ONLY, false);
         store.setDefault(Constants.PREF_TERMINAL_MCP_TOOLS, true);
+        store.setDefault(Constants.PREF_GUI_MCP_TOOLS, true);
         store.setDefault(Constants.PREF_FOCUS_VIEW_DEFAULT, false);
         store.setDefault(Constants.PREF_GUI_LOOK, Constants.LOOK_AUTO);
         store.setDefault(Constants.PREF_DICTATION_ENABLED, true);
@@ -72,6 +73,7 @@ public class ClaudePreferenceInitializer extends AbstractPreferenceInitializer {
         store.setDefault(Constants.PREF_STATUSLINE_REFRESH_SECONDS, 60);
 
         store.setDefault(Constants.PREF_HISTORY_SHOW_TIMESTAMPS, false);
+        store.setDefault(Constants.PREF_TIME_DISPLAY, Constants.TIME_DISPLAY_HOVER);
 
         // Claude Code view spinner verbs — the three that were already in rotation
         // stay on; dank and the vibecoder claim are opt-in.

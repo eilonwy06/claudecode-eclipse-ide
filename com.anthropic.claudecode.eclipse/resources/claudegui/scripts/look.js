@@ -17,13 +17,13 @@ window.onLook = function(look) {
   const isNew = look === 'new';
   if (isNew) document.body.dataset.look = 'new'; else delete document.body.dataset.look;
   moveLookControls(isNew);
-  renderLookModelChip();
   updateLookMascot();
   measureLookHead();
   if (typeof syncComposer === 'function') syncComposer();   // the message box's placeholder
   if (typeof lookFilterPlaceholder === 'function') lookFilterPlaceholder();
   // The "+12 −3" button is the New Look's: counted once it is on (changes.js).
   if (isNew && typeof requestChanges === 'function') requestChanges();
+  lookRepin();   // your messages' cards are laid out differently in the two looks
   // Focus view's fold lines are worded differently in the two looks (cmdmenu.js).
   if (typeof applyFocusView === 'function' && typeof focusView !== 'undefined' && focusView) {
     focusAll = true; applyFocusView();
@@ -42,31 +42,7 @@ function moveLookControls(isNew) {
     if (isNew) { if (banner.parentNode !== composer) composer.insertBefore(banner, inputWrap); }
     else if (banner.parentNode !== home.parent) home.parent.insertBefore(banner, home.next);
   }
-  placeLookModelChip();
 }
-
-/* ---- the model chip's own row in a narrow view ---- */
-
-/** Below this width the model chip leaves the toolbar for a row of its own inside the message
- *  box, between the text and the toolbar, as the extension does. */
-const LOOK_CHIP_ROW_MAX = 360;
-function placeLookModelChip() {
-  const chip = document.getElementById('nl-model-chip');
-  const bar = document.getElementById('composer-bar');
-  const divider = document.getElementById('ctx-divider');
-  if (!chip || !bar || !divider) return;
-  let row = document.getElementById('nl-model-row');
-  const ownRow = lookIsNew() && window.innerWidth <= LOOK_CHIP_ROW_MAX;
-  if (ownRow) {
-    if (!row) { row = document.createElement('div'); row.id = 'nl-model-row'; bar.parentNode.insertBefore(row, bar); }
-    if (chip.parentNode !== row) row.appendChild(chip);
-  } else if (chip.parentNode !== divider.parentNode) {
-    divider.parentNode.insertBefore(chip, divider);
-  }
-  if (row) row.hidden = !ownRow;
-  if (typeof fitComposerBar === 'function') fitComposerBar();
-}
-window.addEventListener('resize', () => placeLookModelChip());
 
 /* ---- the working line: how long the turn has run, and the thinking's tokens ---- */
 
@@ -105,20 +81,6 @@ function measureLookHead() {
   if (document.body.style.getPropertyValue('--nl-head-bottom') !== v) document.body.style.setProperty('--nl-head-bottom', v);
 }
 window.addEventListener('resize', () => measureLookHead());
-
-/** The message box's model chip: the model answering in front and its effort, as the
- *  model chooser and the effort slider name them. */
-function renderLookModelChip() {
-  const chip = document.getElementById('nl-model-chip');
-  if (!chip || typeof shownModelLabel !== 'function') return;
-  let model = '';
-  try { model = shownModelLabel() || ''; } catch (e) {}
-  const eff = (typeof EFFORT_LABELS !== 'undefined' && typeof effortIdx === 'number') ? EFFORT_LABELS[effortIdx] : '';
-  chip.textContent = '';
-  chip.appendChild(document.createTextNode(model));
-  if (eff) { const s = document.createElement('span'); s.className = 'nl-eff'; s.textContent = eff; chip.appendChild(s); }
-  chip.title = model + (eff ? ' · ' + eff : '');
-}
 
 /* ---- the peeking moon ---- */
 
@@ -313,19 +275,149 @@ document.addEventListener('click', (e) => {
   if (out) { e.stopPropagation(); out.click(); }
 });
 
-/* ---- the prompt pinned at the top: two lines and a ⌄ that opens it ---- */
-/** Called when another of your messages becomes the one pinned at the top (chat.js). */
-function lookPinnedChanged(turn) {
-  if (!turn) return;
-  const box = turn.querySelector(':scope > .user-msg');
-  if (!box || box.querySelector(':scope > .nl-pin-chev')) return;
+/* ---- your message's time: always in view, or only on the message pointed at ---- */
+/** Java's "Show the time in the New Look" preference: 'hover' or 'always'. The new look keeps
+ *  the same room for the time either way (look.css), so only whether it is drawn changes. */
+window.onTimeDisplay = function(mode) {
+  document.body.dataset.time = mode === 'always' ? 'always' : 'hover';
+  lookRepin();   // a pinned card's text keeps clear of a time that is always there
+};
+
+/* ---- your message's card: three lines, "Show more" under them when there is more ---- */
+const LOOK_CLAMP_LINES = 3;
+function lookLineHeight(body) { return parseFloat(getComputedStyle(body).lineHeight) || 19.5; }
+/** Marks the cards whose whole text fits in three lines, so they have no "Show more": asked
+ *  again when the view's width, its font or the look changes. All are read before any is written. */
+function lookSyncClamp(boxes) {
+  if (!lookIsNew()) return;
+  const fits = boxes.map(box => {
+    const body = box.querySelector(':scope > .body.clampable');
+    if (!body || !body.getClientRects().length) return null;
+    return body.scrollHeight <= LOOK_CLAMP_LINES * lookLineHeight(body) + 2;
+  });
+  boxes.forEach((box, i) => { if (fits[i] !== null) box.classList.toggle('nl-fits', fits[i]); });
+}
+/** A click on the card's text opens it and folds it again, as its buttons do; one that ends a
+ *  selection, or is on something with a click of its own, does not. */
+function lookCardClicked(e) {
+  if (!lookIsNew()) return;
+  const box = e.currentTarget, turn = box.parentElement;
+  if (e.target.closest('button, a, .msg-actions, .msg-images, .nl-pin-chev, .nl-qactions')) return;
+  const sel = window.getSelection();
+  if (sel && !sel.isCollapsed && box.contains(sel.anchorNode)) return;
+  if (turn && turn._pin) { if (turn._pin.tall) lookPinOpen(turn, !box.classList.contains('nl-pin-open')); return; }
+  if (box.querySelector(':scope > .clamp-toggle') && !box.classList.contains('nl-fits')) box.classList.toggle('expanded');
+}
+
+/* ---- the prompt pinned at the top ----
+   A tall card is pinned as a strip of two lines with a ⌄ that opens it. Its turn keeps the
+   height it has in the conversation and only its last bit stays in view, with the strip drawn
+   there, so nothing under it moves when it is pinned or let go. A card that is not tall is
+   pinned just as it is: there is nothing to open, so it has no ⌄. */
+const LOOK_PIN_GAP = 10;        // between the top of the conversation and the card
+const LOOK_TALL_LINES = 4;      // a card with this many lines' worth in it is tall, and so is any with a "Show more"
+function lookPinMeasure(turn) {
+  const box = turn.querySelector(':scope > .user-msg'), body = box.querySelector(':scope > .body');
+  const cs = getComputedStyle(box), px = (k) => parseFloat(cs[k]) || 0;
+  const edges = px('paddingTop') + px('paddingBottom') + px('borderTopWidth') + px('borderBottomWidth');
+  const lh = body ? lookLineHeight(body) : 19.5, inside = box.offsetHeight - edges;
+  const cut = !!box.querySelector(':scope > .clamp-toggle') && !box.classList.contains('nl-fits');
+  const tall = !!body && !turn.classList.contains('queued-msg') && (cut || inside >= LOOK_TALL_LINES * lh - 1);
+  // The exact height, not offsetHeight's whole pixels: half a pixel off would move what is below.
+  const height = parseFloat(getComputedStyle(turn).height), strip = tall ? edges + 2 * lh : height;
+  return { tall, height, strip, oneLine: inside < 1.5 * lh, top: LOOK_PIN_GAP - (height - strip) };
+}
+/** CSS px to what getBoundingClientRect reports, which the view's zoom scales. */
+function lookScale(turn) { return turn.offsetHeight ? turn.getBoundingClientRect().height / turn.offsetHeight : 1; }
+/** Whether the conversation has been scrolled far enough for this card to be the pinned one. A
+ *  pinned turn no longer says where it belongs, so that is read from the one after it. */
+function lookPinReached(turn, containerTop) {
+  const k = lookScale(turn), pin = turn._pin;
+  if (!pin) return turn.getBoundingClientRect().top <= containerTop + lookPinMeasure(turn).top * k + 1;
+  const after = turn.nextElementSibling;
+  if (!after || after !== pin.after) return turn.getBoundingClientRect().top <= containerTop + LOOK_PIN_GAP * k + 1;
+  return after.getBoundingClientRect().top - pin.below * k <= containerTop + pin.top * k + 1;
+}
+function lookPin(turn) {
+  const box = turn.querySelector(':scope > .user-msg'), pin = lookPinMeasure(turn), after = turn.nextElementSibling;
+  pin.after = after;
+  pin.below = after ? (after.getBoundingClientRect().top - turn.getBoundingClientRect().top) / lookScale(turn) : 0;
+  turn._pin = pin;
+  const time = turn.querySelector(':scope > .msg-ts-row > .msg-ts');
+  turn.style.setProperty('--nl-time', (time ? Math.ceil(time.offsetWidth) : 0) + 'px');
+  turn.style.setProperty('--nl-pin-top', pin.top + 'px');
+  turn.style.setProperty('--nl-pin-height', pin.height + 'px');
+  turn.classList.toggle('nl-tall', pin.tall);
+  turn.classList.toggle('nl-one-line', pin.oneLine);
+  if (!pin.tall || box.querySelector(':scope > .nl-pin-chev')) return;
   const chev = document.createElement('span');
-  chev.className = 'nl-pin-chev'; chev.setAttribute('role', 'button'); chev.tabIndex = 0;
+  chev.className = 'nl-pin-chev'; chev.title = 'Show more'; chev.setAttribute('role', 'button'); chev.tabIndex = 0;
   chev.innerHTML = ICONS.CHEVRONDOWN;
-  const flip = (e) => { e.stopPropagation(); box.classList.toggle('nl-pin-open'); };
-  chev.onclick = flip;
-  chev.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(e); } };
-  box.appendChild(chev);
+  chev.onclick = (e) => { e.stopPropagation(); lookPinOpen(turn, true); };
+  chev.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); chev.onclick(e); } };
+  const less = document.createElement('button');
+  less.type = 'button'; less.className = 'nl-pin-less';
+  less.innerHTML = 'Show less<span class="nl-chev">' + ICONS.CHEVRONDOWN + '</span>';
+  less.onclick = (e) => { e.stopPropagation(); lookPinOpen(turn, false); };
+  box.appendChild(chev); box.appendChild(less);
+}
+function lookPinOpen(turn, open) {
+  const box = turn.querySelector(':scope > .user-msg');
+  box.classList.toggle('nl-pin-open', open); box.scrollTop = 0;
+  updatePinnedPrompt();
+}
+function lookUnpin(turn) {
+  delete turn._pin;
+  turn.classList.remove('nl-tall', 'nl-one-line');
+  turn.removeAttribute('style');
+  const box = turn.querySelector(':scope > .user-msg');
+  box.classList.remove('nl-pin-open'); box.scrollTop = 0;
+}
+/** Your next message pushes the pinned one out at the top rather than sliding under it. */
+function lookPushOut(turn, next, containerTop) {
+  let push = 0;
+  const box = turn.querySelector(':scope > .user-msg');
+  if (next && turn._pin && !box.classList.contains('nl-pin-open')) {   // opened, it stays until it is folded
+    const k = lookScale(turn);
+    const room = next.getBoundingClientRect().top / k - containerTop / k - LOOK_PIN_GAP;
+    push = Math.min(0, Math.round(room - LOOK_PIN_GAP - box.offsetHeight));
+  }
+  turn.style.transform = push ? 'translateY(' + push + 'px)' : '';
+}
+/** Measures everything again: the width, the font, the look or the time's display changed. */
+function lookRepin() {
+  if (typeof activeTab !== 'function') return;
+  const t = activeTab(); if (!t || !t.pane) return;
+  t.pane.querySelectorAll(':scope > .turn.pinned-prompt').forEach(turn => {
+    turn.classList.remove('pinned-prompt'); if (turn._pin) lookUnpin(turn);
+  });
+  t.pane._lookWidth = messagesEl.clientWidth;
+  lookSyncClamp([...t.pane.querySelectorAll(':scope > .turn > .user-msg')]);
+  updatePinnedPrompt();
+}
+/** The view got wider or narrower, or a tab drawn at another width came to the front. */
+function lookWidthChanged() {
+  const t = typeof activeTab === 'function' && activeTab();
+  if (lookIsNew() && t && t.pane && t.pane._lookWidth !== messagesEl.clientWidth) lookRepin();
+}
+
+/* ---- Claude's newest reply keeps its time, Copy and Bookmark in view; the others show theirs
+   when pointed at. A message of yours under it ends that. ---- */
+let lookNewestQueued = null;
+/** Asked once per batch: a conversation being opened seals all its replies in one go, in parts
+ *  that are not on the page yet. */
+function lookNewestReply(pane, reply) {
+  (lookNewestQueued = lookNewestQueued || []).push({ pane, reply });
+  if (lookNewestQueued.length > 1) return;
+  setTimeout(() => {
+    const panes = new Set(lookNewestQueued.map(q => q.pane || (q.reply && q.reply.closest('.pane'))).filter(Boolean));
+    lookNewestQueued = null;
+    panes.forEach(p => {
+      const all = p.querySelectorAll('.a-item.reply, .turn > .user-msg'), last = all[all.length - 1];
+      p.querySelectorAll('.a-item.reply.nl-newest').forEach(el => { if (el !== last) el.classList.remove('nl-newest'); });
+      if (last && last.classList.contains('reply')) last.classList.add('nl-newest');
+    });
+  }, 0);
 }
 
 /* ---- the mode picker's header: "Shift Tab to switch" ---- */

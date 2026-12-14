@@ -42,6 +42,7 @@ function sealReply(el, text) {
   el.appendChild(row);
   el.addEventListener('mouseenter', () => lateReplyId(el));
   paintReplyMark(el, null);
+  if (typeof lookNewestReply === 'function') lookNewestReply(null, el);
 }
 /* The reply's time, on a line of its own above the reply (not part of it), at the right,
    when the setting for it is on and the reply's time is known (el._replyAt, ms): from the

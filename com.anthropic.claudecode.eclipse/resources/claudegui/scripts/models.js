@@ -162,7 +162,6 @@ function showFallbackModel(t, model) {
 function updateModelLabel() {
   const el = document.getElementById('cur-model');
   if (el) el.textContent = '(' + shownModelLabel() + ')';
-  if (typeof renderLookModelChip === 'function') renderLookModelChip();
   if (typeof ultracodeFollowsModel === 'function') ultracodeFollowsModel();
 }
 function openModelChooser(e) {

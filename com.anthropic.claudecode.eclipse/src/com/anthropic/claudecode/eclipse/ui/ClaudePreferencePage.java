@@ -354,6 +354,11 @@ public class ClaudePreferencePage extends FieldEditorPreferencePage implements I
 
         codeViewHeading = addSectionHeading("Claude Code view configuration:", true);
 
+        addCodeViewOption(new BooleanFieldEditor(
+                Constants.PREF_GUI_MCP_TOOLS,
+                "Enable MCP tools integration.",
+                getFieldEditorParent()));
+
         ComboFieldEditor newLook = new ComboFieldEditor(
                 Constants.PREF_GUI_LOOK,
                 "New Look:",
@@ -435,6 +440,12 @@ public class ClaudePreferencePage extends FieldEditorPreferencePage implements I
         addCodeViewOption(new BooleanFieldEditor(
                 Constants.PREF_HISTORY_SHOW_TIMESTAMPS,
                 "Show the time above your messages and Claude's replies",
+                getFieldEditorParent()));
+
+        addCodeViewOption(new ComboFieldEditor(
+                Constants.PREF_TIME_DISPLAY,
+                "    Show the time in the New Look:",
+                new String[][] { { "On hover", Constants.TIME_DISPLAY_HOVER }, { "Always", Constants.TIME_DISPLAY_ALWAYS } },
                 getFieldEditorParent()));
 
         addCodeViewOption(new BooleanFieldEditor(

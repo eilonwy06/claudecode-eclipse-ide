@@ -522,7 +522,13 @@ function revealMatch(range) {
   for (let a = el.closest(OPENS_BY_CLASS); a; a = a.parentElement && a.parentElement.closest(OPENS_BY_CLASS)) a.classList.add('open');
   const msg = el.closest('.user-msg');
   const body = msg && msg.querySelector('.body.clampable');
-  if (body && !shownInClip(range)) {
+  const pin = msg && msg.parentElement._pin;
+  if (pin && pin.tall) {
+    // Pinned at the top as two lines (look.js): opened, it scrolls inside itself.
+    if (!msg.classList.contains('nl-pin-open')) lookPinOpen(msg.parentElement, true);
+    const rr = range.getClientRects()[0], br = msg.getBoundingClientRect();
+    if (rr && (rr.top < br.top || rr.bottom > br.bottom)) msg.scrollTop += (rr.top - br.top) - (br.height - rr.height) / 2;
+  } else if (body && !shownInClip(range)) {
     msg.classList.add('expanded');
     // Opened, a prompt is capped to a fraction of the view and scrolls inside itself.
     const rr = range.getClientRects()[0], br = body.getBoundingClientRect();

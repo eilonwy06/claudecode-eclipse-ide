@@ -22,20 +22,47 @@ body[data-look="new"] .welcome .wc-nl { display: flex; align-items: center; just
 body[data-look="new"] .welcome .wc-nl .wc-word-ic { display: flex; color: var(--accent); }
 body[data-look="new"] .welcome .wc-nl .wc-word-ic svg { width: 20px; height: 20px; }
 
-/* ---- messages: your message's time sits inside its card, top right ---- */
-body[data-look="new"] .turn > .msg-ts-row:has(+ .user-msg) { position: absolute; top: 11px; right: 13px;
-  margin: 0; z-index: 2; pointer-events: none; }
-body[data-look="new"] .turn.pinned-prompt > .msg-ts-row:has(+ .user-msg) { top: 21px; }
-body[data-look="new"] .turn > .msg-ts-row + .user-msg { padding-right: 76px; }
+/* ---- messages: your message's card ---- */
+/* Three lines, the last one fading, and "Show more" on a row of its own under them. */
+.nl-chev, .nl-pin-less { display: none; }
+body[data-look="new"] .user-msg .body.clampable { max-height: 4.5em; }
+body[data-look="new"] .user-msg.expanded .body.clampable { max-height: 35vh; }
+body[data-look="new"] .user-msg.nl-fits .body.clampable { max-height: none; overflow: visible; }
+body[data-look="new"] .user-msg.nl-fits .body.clampable::after,
+body[data-look="new"] .user-msg.nl-fits > .clamp-toggle { display: none; }
+body[data-look="new"] .user-msg:has(> .clamp-toggle):not(.nl-fits),
+body[data-look="new"] .turn.nl-tall > .user-msg { cursor: pointer; }
+body[data-look="new"] .user-msg > .clamp-toggle,
+body[data-look="new"] .user-msg > .nl-pin-less { position: static; opacity: 1; width: max-content; align-items: center; gap: 2px;
+  margin: 3px -5px -4px auto; padding: 2px 5px; border: none; border-radius: 4px; background: transparent;
+  color: var(--fg-soft); font: inherit; font-size: calc(var(--view-font-size, 13px) - 2px); cursor: pointer; }
+body[data-look="new"] .user-msg:not(.expanded):not(.nl-fits) > .clamp-toggle.more,
+body[data-look="new"] .user-msg.expanded:not(.nl-fits) > .clamp-toggle.less { display: flex; }
+body[data-look="new"] .user-msg > .clamp-toggle:hover,
+body[data-look="new"] .user-msg > .nl-pin-less:hover { background: var(--bg-hover); color: var(--fg); }
+body[data-look="new"] .nl-chev { display: inline-flex; }
+body[data-look="new"] :is(.clamp-toggle.less, .nl-pin-less) .nl-chev svg { transform: rotate(180deg); }
+
+/* Its time goes under the card, at the right, in room that is there whether the time shows or
+   not, so showing it moves nothing and it never lies on the words or on the reply. */
+body[data-look="new"] .turn:has(> .msg-ts-row + .user-msg) { margin-bottom: 20px; }
+body[data-look="new"] .pane > .turn:first-child:has(> .user-msg) { margin-top: 10px; }
+body[data-look="new"] .turn > .msg-ts-row:has(+ .user-msg) { position: absolute; bottom: -16px; right: 2px; margin: 0; z-index: 2; }
+
+/* "Only on hover": the time comes up with the message it belongs to. */
+body[data-look="new"]:not([data-time="always"]) .turn:not(:hover):not(:focus-within) > .msg-ts-row:has(+ .user-msg),
+body[data-look="new"]:not([data-time="always"]) .turn > .msg-ts-row:has(+ .a-item.reply:not(.nl-newest):not(:hover):not(:focus-within)):not(:hover) {
+  opacity: 0; }
+
 /* A reply's time goes to the right end of the Copy/Bookmark row under the turn's last reply;
    the times between the pieces of one reply are left out. */
 body[data-look="new"] .turn > .msg-ts-row:has(+ .a-item.reply) { display: none; }
 body[data-look="new"] .turn > .msg-ts-row:nth-last-child(2):has(+ .a-item.reply) { display: block;
-  position: absolute; right: 2px; bottom: 0; margin: 0; line-height: 16px; }
+  position: absolute; right: 2px; bottom: 0; margin: 0; line-height: 16px; z-index: 1; }
 body[data-look="new"] .turn > .msg-ts-row:nth-last-child(2):has(+ .a-item.reply)::before { display: none; }
-/* Copy and Bookmark stay under the last reply of a turn, not only on hover. */
-body[data-look="new"] .a-item.reply:not(:has(~ .a-item.reply)) > .a-actions .copy-btn,
-body[data-look="new"] .a-item.reply:not(:has(~ .a-item.reply)) > .a-actions .bm-btn { opacity: 1; }
+/* Copy and Bookmark stay under the newest reply; the others show theirs when pointed at. */
+body[data-look="new"] .a-item.reply.nl-newest:last-child > .a-actions :is(.copy-btn, .bm-btn),
+body[data-look="new"] .msg-ts-row:hover + .a-item.reply > .a-actions :is(.copy-btn, .bm-btn) { opacity: 1; }
 
 /* ---- a command's box: "$ command", its output under a line, no IN/OUT labels ---- */
 body[data-look="new"] .io-label { display: none; }
@@ -43,14 +70,6 @@ body[data-look="new"] .io-block pre { padding-left: 10px; }
 body[data-look="new"] .tool-line[data-tname="bash"] .io-item[data-kind="input"] pre::before,
 body[data-look="new"] .tool-line[data-tname="powershell"] .io-item[data-kind="input"] pre::before {
   content: '$ '; color: var(--fg-faint); }
-
-/* ---- the model and effort, as a chip in the message box's toolbar ---- */
-#nl-model-chip { display: none; }
-body[data-look="new"] #nl-model-chip { display: inline-flex; width: auto; padding: 0 8px; gap: 4px; white-space: nowrap;
-  border-radius: 13px; background: var(--bg-hover); color: var(--fg-soft);
-  font-size: calc(var(--view-font-size, 13px) - 1.5px); cursor: pointer; }
-body[data-look="new"] #nl-model-chip .nl-eff { color: var(--fg-dim); }
-body[data-look="new"] #nl-model-chip:hover { color: var(--fg); }
 
 /* ---- question and permission cards: an accent edge, each choice a bordered button ---- */
 body[data-look="new"] .decision { border-color: var(--accent); }
@@ -84,10 +103,6 @@ body[data-look="new"] #agents-win:not(.ap-transcript-mode) { width: calc(100% - 
 /* width:100% because its inline-size containment gives it no width of its own here. */
 body[data-look="new"] #composer > #update-banner { width: 100%; align-self: stretch; padding-bottom: 15px;
   border: 1px solid var(--warn-border); background: color-mix(in srgb, var(--bg-soft), var(--warn-border) 16%); }
-
-/* ---- the model chip's own row in a narrow view (look.js) ---- */
-#nl-model-row { display: none; }
-body[data-look="new"] #nl-model-row:not([hidden]) { display: flex; padding: 0 8px 4px; }
 
 /* ---- a command or agent still going: "Running" at the right of its line ---- */
 body[data-look="new"] .tool-line:is([data-tname="bash"], [data-tname="powershell"], [data-tname="agent"], [data-tname="task"]):not(.pending):has(> .dot:not(.done):not(.red))::after {
@@ -146,11 +161,13 @@ body[data-look="new"] .a-item.fold-member.fold-open > .dot { left: 20px; }
 /* "Collapse" is not a step: no bullet, the rail runs through it, its words line up with the fold line's. */
 body[data-look="new"] .a-item.tool-fold-end > .dot { visibility: hidden; }
 
-/* ---- your message's own actions: plain icons just left of its time, not floating discs ---- */
-body[data-look="new"] .turn > .msg-ts-row + .user-msg .msg-actions { top: 6px; right: 64px; gap: 0; }
-body[data-look="new"] .turn > .msg-ts-row + .user-msg .msg-act { width: 22px; height: 22px; border: none; border-radius: 4px;
+/* ---- your message's own actions: plain icons at the card's top right, not floating discs. The
+   words under them fade out rather than being cut. ---- */
+body[data-look="new"] .user-msg .msg-actions { top: 8px; right: 6px; gap: 0; padding-left: 20px;
+  background: linear-gradient(90deg, transparent, var(--bg-soft) 18px); }
+body[data-look="new"] .user-msg .msg-act { width: 22px; height: 22px; border: none; border-radius: 4px;
   background: transparent; box-shadow: none; }
-body[data-look="new"] .turn > .msg-ts-row + .user-msg .msg-act:hover { background: var(--bg-hover); }
+body[data-look="new"] .user-msg .msg-act:hover { background: var(--bg-hover); }
 
 /* ---- Grep and Glob's count: underlined, a link to the output ---- */
 body[data-look="new"] .tool-line > .nl-sum.nl-link { text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
@@ -163,16 +180,46 @@ body[data-look="new"] .tool-line:is([data-tname="agent"], [data-tname="task"]) .
   content: 'Prompt'; font-size: calc(var(--view-font-size, 13px) - 1.5px); color: var(--fg-dim); }
 body[data-look="new"] .tool-line:is([data-tname="agent"], [data-tname="task"]) .io-item[data-kind="input"] pre { padding-left: 4px; }
 
-/* ---- the prompt pinned at the top: cut to two lines, a ⌄ under its time opens it ---- */
+/* ---- the prompt pinned at the top (look.js, lookPin): as it is when it is short, a strip of its
+   first two lines and a ⌄ when it is tall ---- */
 .nl-pin-chev { display: none; }
-body[data-look="new"] .turn.pinned-prompt > .user-msg:not(.nl-pin-open) .body {
-  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; max-height: none; }
-body[data-look="new"] .turn.pinned-prompt > .user-msg:not(.nl-pin-open) .body::after,
-body[data-look="new"] .turn.pinned-prompt > .user-msg:not(.nl-pin-open) .clamp-toggle { display: none; }
-body[data-look="new"] .turn.pinned-prompt > .user-msg > .nl-pin-chev { display: flex; position: absolute; right: 10px; bottom: 8px;
-  width: 20px; height: 20px; align-items: center; justify-content: center; border-radius: 4px; color: var(--fg-dim); cursor: pointer; }
-body[data-look="new"] .turn.pinned-prompt > .user-msg > .nl-pin-chev:hover { background: var(--bg-hover); color: var(--fg); }
-body[data-look="new"] .turn.pinned-prompt > .user-msg.nl-pin-open > .nl-pin-chev svg { transform: rotate(180deg); }
+body[data-look="new"] .turn.pinned-prompt { top: var(--nl-pin-top, 10px); margin-top: 10px; padding-top: 0;
+  box-shadow: 0 -10px 0 var(--bg), 0 6px 0 var(--bg); }
+body[data-look="new"] .turn.pinned-prompt.nl-tall { height: var(--nl-pin-height); }
+body[data-look="new"] .turn.pinned-prompt.nl-tall > .user-msg { position: absolute; left: 0; right: 0; bottom: 0; }
+body[data-look="new"] .turn.pinned-prompt.nl-tall > .user-msg:not(.nl-pin-open) > .msg-images,
+body[data-look="new"] .turn.pinned-prompt.nl-tall > .user-msg > .clamp-toggle { display: none; }
+body[data-look="new"] .turn.pinned-prompt.nl-tall > .user-msg:not(.nl-pin-open) > .body { display: -webkit-box; -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical; overflow: hidden; max-height: 3em; padding-right: 24px; }
+body[data-look="new"] .turn.pinned-prompt.nl-tall > .user-msg > .body::after { display: none; }
+body[data-look="new"] .turn.pinned-prompt.nl-tall > .user-msg:not(.nl-pin-open) > .nl-pin-chev { display: flex; position: absolute; right: 6px;
+  bottom: calc(10px + (var(--nl-line) - var(--nl-btn)) / 2); z-index: 4;
+  width: 22px; height: var(--nl-btn); align-items: center; justify-content: center; border-radius: 4px; color: var(--fg-dim); }
+body[data-look="new"] .turn.pinned-prompt.nl-tall > .user-msg > .nl-pin-chev:hover { background: var(--bg-hover); color: var(--fg); }
+/* The icons are over the first line and the ⌄ over the second, no taller than the lines allow. */
+body[data-look="new"] .turn.pinned-prompt.nl-tall { --nl-line: calc(var(--view-font-size, 13px) * 1.5); --nl-btn: min(22px, var(--nl-line) + 2px); }
+body[data-look="new"] .turn.pinned-prompt.nl-tall > .user-msg:not(.nl-pin-open) > .msg-actions {
+  top: min(10px + (var(--nl-line) - var(--nl-btn)) / 2, 10px + var(--nl-line) + (var(--nl-line) - var(--nl-btn)) / 2 - var(--nl-btn)); }
+body[data-look="new"] .turn.pinned-prompt.nl-tall > .user-msg:not(.nl-pin-open) .msg-act { height: var(--nl-btn); }
+/* Opened, the card lies over the conversation with its own scrollbar; nothing under it moves. */
+body[data-look="new"] .turn.pinned-prompt.nl-tall:has(> .nl-pin-open) { top: 10px; background: transparent; box-shadow: none; pointer-events: none; }
+body[data-look="new"] .turn.pinned-prompt.nl-tall > .user-msg.nl-pin-open { top: 0; bottom: auto; max-height: 40vh; overflow-y: auto; pointer-events: auto;
+  box-shadow: 0 -10px 0 var(--bg), 0 6px 14px var(--shadow); }
+body[data-look="new"] .turn.pinned-prompt.nl-tall > .user-msg.nl-pin-open > .body { max-height: none; overflow: visible; }
+body[data-look="new"] .turn.pinned-prompt.nl-tall > .user-msg.nl-pin-open > .nl-pin-less { display: flex; }
+body[data-look="new"] .turn.pinned-prompt.nl-tall:has(> .nl-pin-open) > .msg-ts-row { display: none; }
+
+/* Its time moves into the card, to the end of the last line, left of the ⌄: the words fade out
+   under it. Where the time is always there, the words end before it instead. */
+body[data-look="new"] .turn.pinned-prompt > .msg-ts-row:has(+ .user-msg) { bottom: 11px; right: 12px; z-index: 3; padding-left: 24px;
+  line-height: calc(var(--view-font-size, 13px) * 1.5); pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--bg-soft) 20px); }
+body[data-look="new"] .turn.pinned-prompt.nl-tall > .msg-ts-row:has(+ .user-msg) { right: 34px; }
+body[data-look="new"] .turn.pinned-prompt.nl-one-line:has(> .msg-ts-row) > .user-msg .msg-actions { right: calc(14px + var(--nl-time, 0px)); z-index: 4; }
+body[data-look="new"][data-time="always"] .turn.pinned-prompt:has(> .msg-ts-row) > .user-msg:not(.nl-pin-open) > .body {
+  padding-right: calc(var(--nl-time, 0px) + 10px); }
+body[data-look="new"][data-time="always"] .turn.pinned-prompt.nl-tall:has(> .msg-ts-row) > .user-msg:not(.nl-pin-open) > .body {
+  padding-right: calc(var(--nl-time, 0px) + 34px); }
 
 /* ---- the mode picker: "Shift Tab to switch" in its header, the chosen mode's row tinted ---- */
 .nl-modes-hint { display: none; }
@@ -185,8 +232,6 @@ body[data-look="new"] #modes-menu .item:has(.check:not([style*="hidden"])) { bac
 body[data-look="new"] #actions-slash-filter { width: 100%; margin: 0 0 4px; padding: 8px 12px; border: none;
   border-bottom: 1px solid var(--border); border-radius: 0; background: transparent; }
 body[data-look="new"] #actions-menu { left: 14px !important; right: 14px; width: auto !important; max-width: none; }
-body[data-look="new"] .turn.pinned-prompt > .user-msg:has(> .nl-pin-chev) { padding-right: 36px; }
-body[data-look="new"] .turn > .msg-ts-row + .user-msg:has(> .nl-pin-chev) { padding-right: 76px; }
 
 /* ---- an MCP tool: "Eclipse MCP · run as", "Request ›" at the right, its result in rows ---- */
 .nl-mcp-name, .nl-req, .nl-kv { display: none; }
@@ -229,8 +274,6 @@ body[data-look="new"] .nl-kv-toggle:hover { color: var(--fg); }
 body[data-look="new"] .nl-kv-toggle svg { width: 12px; height: 12px; }
 body[data-look="new"] .nl-kv.open .nl-kv-toggle svg { transform: rotate(180deg); }
 body[data-look="new"] .io-item.nl-has-kv::after { display: none; }
-/* A long queued message's "Show more" sits left of its three buttons, not under them. */
-body[data-look="new"] .turn.queued-msg > .user-msg .clamp-toggle { right: 92px; }
 /* The words sit a little lower, centred on the turning ✷ rather than on its box's baseline. */
 body[data-look="new"] .working > :not(.sb) { position: relative; top: 2px; }
 

@@ -186,6 +186,7 @@ public class ChatProcessManager {
             mcpAuthToken = server.getAuthToken();
         }
 
+        passMcpTools();
         return NativeCore.chatEnsureProcess(handle, claudeCmd, workspaceRoot, mcpPort, mcpAuthToken,
                 resumeId == null ? "" : resumeId, permMode == null ? "" : permMode,
                 effort == null ? "" : effort, model == null ? "" : model,
@@ -211,6 +212,7 @@ public class ChatProcessManager {
             mcpAuthToken = server.getAuthToken();
         }
 
+        passMcpTools();
         return NativeCore.chatContinueInterrupted(handle, claudeCmd, workspaceRoot, mcpPort, mcpAuthToken,
                 resumeId == null ? "" : resumeId, permMode == null ? "" : permMode,
                 effort == null ? "" : effort, model == null ? "" : model,
@@ -294,11 +296,24 @@ public class ChatProcessManager {
             mcpAuthToken = server.getAuthToken();
         }
 
+        passMcpTools();
         NativeCore.chatSendMessage(handle, message, claudeCmd, workspaceRoot, mcpPort, mcpAuthToken,
                 resumeId == null ? "" : resumeId, permMode == null ? "" : permMode,
                 effort == null ? "" : effort, model == null ? "" : model,
                 thinking == null ? "" : thinking, ultracode,
                 imagesJson == null ? "" : imagesJson);
+    }
+
+    /** Hands the core {@link Constants#PREF_GUI_MCP_TOOLS} for the process it may be about to
+     *  start. Read here rather than when the preference page is saved, as the Terminal reads
+     *  its own at launch: Oomph and an installation's defaults set preferences without the page. */
+    private static void passMcpTools() {
+        try {
+            NativeCore.setChatMcpTools(Activator.getDefault().getPreferenceStore()
+                    .getBoolean(Constants.PREF_GUI_MCP_TOOLS));
+        } catch (UnsatisfiedLinkError ignored) {
+            // Older build without setChatMcpTools — the tools stay on, as they were.
+        }
     }
 
     public void cancel() {

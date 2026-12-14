@@ -985,21 +985,17 @@ public class ClaudeCliView extends ViewPart implements IShowInTarget {
 
     /**
      * The arguments the preferences add to a session's command line, for the command the
-     * session is about to run. Empty when none of them applies, which leaves the launch
-     * exactly as it was before those preferences reached the Terminal.
+     * session is about to run. With all of them off only the list of tools the Terminal is
+     * not shown is left.
      */
     private static List<String> preferenceArgs(String claudeCmd, List<String> userArgs, int port) {
         try {
             IPreferenceStore prefs = Activator.getDefault().getPreferenceStore();
             TerminalLaunchArgs.Options options = new TerminalLaunchArgs.Options(
-                    prefs.getBoolean(Constants.PREF_TERMINAL_MCP_TOOLS),
+                    prefs.getBoolean(Constants.PREF_TERMINAL_MCP_TOOLS) && !serverRefused,
                     prefs.getBoolean(Constants.PREF_LIVE_AUTO_MODE),
                     prefs.getBoolean(Constants.PREF_REMOTE_CONTROL_STARTUP),
                     InitialPermissionMode.current());
-            if (!options.mcpTools() && !options.bypass() && !options.remoteControl()
-                    && options.permissionMode().isEmpty()) {
-                return List.of();
-            }
 
             long started = System.nanoTime();
             List<String> added = TerminalLaunchArgs.build(userArgs, options,
@@ -1037,6 +1033,16 @@ public class ClaudeCliView extends ViewPart implements IShowInTarget {
             return null;
         }
     }
+
+    /**
+     * Whether the CLI has refused the plug-in's server since Eclipse started, because the
+     * organization's managed settings do not allow it ({@link TerminalLaunchArgs#refusesServer}).
+     * Sessions started after that leave it out.
+     */
+    private static volatile boolean serverRefused;
+
+    /** A CLI that refuses its command line ends within a couple of seconds of starting. */
+    private static final long REFUSAL_MS = 20_000;
 
     /** Whether the installed CLI's flags have been read once in this Eclipse. */
     private static volatile boolean launchChecksDone;
@@ -1274,6 +1280,11 @@ public class ClaudeCliView extends ViewPart implements IShowInTarget {
         /** Counts this tab's launches. A listener only acts for the launch it came with, so
          *  the CLI a freeze replaced cannot mark the tab ended when it goes. */
         private volatile int launches = 0;
+        /** The launch under way: whether it names the plug-in's server, what it was asked to
+         *  add, and when it started, for {@link #relaunchIfServerRefused}. */
+        private volatile boolean namedServer = false;
+        private volatile String[] startedWith = {};
+        private volatile long startedAt = 0;
         /** FreeBSD: the thread running {@link #watchForHang}, started with the first launch. */
         private Thread hangWatch;
         /** FreeBSD: the CLI the current launch started, once found. */
@@ -1515,7 +1526,11 @@ public class ClaudeCliView extends ViewPart implements IShowInTarget {
             // initial permission mode and Remote Control on startup. After the user's own
             // arguments, and only what the installed CLI is known to take — see
             // TerminalLaunchArgs.
-            for (String a : preferenceArgs(claudeCmd, userArgs, port)) argTokens.add(quoteArg(a));
+            List<String> added = preferenceArgs(claudeCmd, userArgs, port);
+            for (String a : added) argTokens.add(quoteArg(a));
+            namedServer = added.contains(TerminalLaunchArgs.MCP_CONFIG);
+            startedWith = extraArgs;
+            startedAt = System.currentTimeMillis();
             // Where the claudeCodeEclipse tool takes this tab's Remote Control to start from.
             remoteControlOn = argTokens.contains(TerminalLaunchArgs.REMOTE_CONTROL)
                     || argTokens.contains(TerminalLaunchArgs.REMOTE_CONTROL_SHORT);
@@ -1564,7 +1579,11 @@ public class ClaudeCliView extends ViewPart implements IShowInTarget {
                     } else if (state == TerminalState.CLOSED && wasConnected) {
                         // CLOSED without a prior CONNECTED is a spawn failure (bad command,
                         // IOException) — the connector already shows an error dialog for it.
-                        onProcessTerminated();
+                        if (namedServer && System.currentTimeMillis() - startedAt < REFUSAL_MS) {
+                            relaunchIfServerRefused(thisLaunch);
+                        } else {
+                            onProcessTerminated();
+                        }
                     }
                 }
                 @Override
@@ -1805,7 +1824,39 @@ public class ClaudeCliView extends ViewPart implements IShowInTarget {
             display.asyncExec(() -> relaunch(args));
         }
 
-        /** FreeBSD: swaps this tab's terminal for a new one running {@code args} (UI thread). */
+        /**
+         * A session that ended right after it started, with the plug-in's server on its command
+         * line: when the CLI refused it for that, the tab starts again without the server,
+         * and otherwise shows that it ended, as any session does. Off the UI thread, and a
+         * moment later, since the CLI's last words can still be on their way to the screen.
+         */
+        private void relaunchIfServerRefused(int launch) {
+            Thread look = new Thread(() -> {
+                try {
+                    Thread.sleep(200);
+                    boolean[] refused = { false };
+                    Display display = Display.getDefault();
+                    display.syncExec(() -> {
+                        if (disposed || viewDisposed || launch != launches) return;
+                        refused[0] = TerminalLaunchArgs.refusesServer(TerminalScreen.read(termControl, 40));
+                        if (!refused[0]) return;
+                        ClaudeCodeView.debug("[terminal-launch] --mcp-config refused by managed settings;"
+                                + " starting again without the Eclipse server");
+                        serverRefused = true;
+                        // Counted first, so the old launch's listener no longer acts for it.
+                        launches++;
+                        relaunch(startedWith);
+                    });
+                    if (!refused[0] && launch == launches) onProcessTerminated();
+                } catch (InterruptedException | RuntimeException e) {
+                    onProcessTerminated();
+                }
+            }, "claude-terminal-refusal");
+            look.setDaemon(true);
+            look.start();
+        }
+
+        /** Swaps this tab's terminal for a new one running {@code args} (UI thread). */
         private void relaunch(String[] args) {
             if (disposed || viewDisposed || content == null || content.isDisposed()) return;
             if (keyFilter != null) {

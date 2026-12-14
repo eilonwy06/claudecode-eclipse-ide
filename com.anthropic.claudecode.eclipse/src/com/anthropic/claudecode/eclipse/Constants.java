@@ -83,6 +83,11 @@ public final class Constants {
      *  server lists. On by default. */
     public static final String PREF_TERMINAL_MCP_TOOLS = "terminalMcpTools";
 
+    /** The same for the Claude Code view's conversations: whether their launch names the
+     *  plug-in's server. Reaches the ones started after it changes, as the Terminal's does.
+     *  On by default. */
+    public static final String PREF_GUI_MCP_TOOLS = "guiMcpTools";
+
     /** Whether the Claude Code view starts in Focus view. Off by default; the Command menu,
      *  Toggle Focus View and its key switch it while the view is open. */
     public static final String PREF_FOCUS_VIEW_DEFAULT = "focusViewDefault";
@@ -228,6 +233,12 @@ public final class Constants {
      *  the same information is already one hover away in the History panel's own
      *  per-session time, so this trades a bit of vertical space for always-visible detail. */
     public static final String PREF_HISTORY_SHOW_TIMESTAMPS = "historyShowTimestamps";
+    /** When the New Look shows those times: {@link #TIME_DISPLAY_HOVER} (the default, as the VS
+     *  Code extension's new look does: on the message pointed at, and on the newest reply) or
+     *  {@link #TIME_DISPLAY_ALWAYS}. The classic look always shows them. */
+    public static final String PREF_TIME_DISPLAY = "messageTimeDisplay";
+    public static final String TIME_DISPLAY_HOVER = "hover";
+    public static final String TIME_DISPLAY_ALWAYS = "always";
 
     /** Hide the root ("supertab") directory row entirely, in the Claude Code view —
      *  no picker, no per-session show/hide toggle (supertabsVisible), nothing. For a

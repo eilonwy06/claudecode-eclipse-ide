@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Predicate;
@@ -33,19 +34,55 @@ class TerminalLaunchArgsTest {
     private static final Options REMOTE = new Options(false, false, true, "");
     private static final Options PLAN = new Options(false, false, false, "plan");
 
+    /** What every launch gets, whether or not it names the plug-in's server. */
+    private static final List<String> DENIED = List.of("--disallowed-tools", HIDDEN);
+
     private static Predicate<String> knowing(String... flags) {
         return Set.of(flags)::contains;
     }
 
+    /** What a launch without the plug-in's server adds to the deny list it always has. */
+    private static List<String> besidesTheDenyList(List<String> userArgs, Options options) {
+        List<String> args = new ArrayList<>(TerminalLaunchArgs.build(userArgs, options, CURRENT, CONFIG));
+        int at = args.indexOf("--disallowed-tools");
+        assertTrue(at >= 0, "no deny list in " + args);
+        assertEquals(HIDDEN, args.get(at + 1));
+        args.subList(at, at + 2).clear();
+        return args;
+    }
+
     @Test
-    void withEveryPreferenceOffNothingIsAdded() {
-        assertEquals(List.of(), TerminalLaunchArgs.build(List.of(), NOTHING, CURRENT, CONFIG));
+    void withEveryPreferenceOffOnlyTheDenyListIsAdded() {
+        // The user may have registered the plug-in's server with the CLI themselves: what the
+        // Terminal must not be shown stays hidden there too.
+        assertEquals(DENIED, TerminalLaunchArgs.build(List.of(), NOTHING, CURRENT, CONFIG));
+    }
+
+    @Test
+    void theDenyListAloneGoesUnderTheNameAnOlderCliKnows() {
+        assertEquals(List.of("--disallowedTools", HIDDEN),
+                TerminalLaunchArgs.build(List.of(), NOTHING, knowing("--disallowedTools"), CONFIG));
+    }
+
+    @Test
+    void aCliThatTakesNoDenyListIsGivenNothing() {
+        assertEquals(List.of(), TerminalLaunchArgs.build(List.of(), NOTHING, knowing("--mcp-config"), CONFIG));
     }
 
     @Test
     void theToolServerComesWithTheToolsTheTerminalMustNotBeShown() {
         assertEquals(List.of("--mcp-config", CONFIG, "--disallowed-tools", HIDDEN),
                 TerminalLaunchArgs.build(List.of(), TOOLS, CURRENT, CONFIG));
+    }
+
+    @Test
+    void anOrganizationsRefusalOfTheServerIsReadOffTheScreen() {
+        // CLI 2.1.346's own words, cut by the terminal's width in the middle of the setting's name.
+        assertTrue(TerminalLaunchArgs.refusesServer("--mcp-config is disabled by your organization's managed\n"
+                + "settings (disableSideload\nFlags). Plugins, custom agents, and MCP servers can only be\n"));
+        assertFalse(TerminalLaunchArgs.refusesServer("error: unknown option '--mcp-config'\n"));
+        assertFalse(TerminalLaunchArgs.refusesServer(""));
+        assertFalse(TerminalLaunchArgs.refusesServer(null));
     }
 
     @Test
@@ -67,18 +104,18 @@ class TerminalLaunchArgsTest {
 
     @Test
     void aUserWhoAskedForOnlyTheirOwnServersGetsOnlyThose() {
-        assertEquals(List.of(),
+        assertEquals(DENIED,
                 TerminalLaunchArgs.build(List.of("--strict-mcp-config"), TOOLS, CURRENT, CONFIG));
     }
 
     @Test
     void withoutAConfigFileTheToolServerIsLeftOut() {
-        assertEquals(List.of(), TerminalLaunchArgs.build(List.of(), TOOLS, CURRENT, null));
+        assertEquals(DENIED, TerminalLaunchArgs.build(List.of(), TOOLS, CURRENT, null));
     }
 
     @Test
-    void aCliWithoutTheToolServerFlagStartsAsItAlwaysDid() {
-        assertEquals(List.of(),
+    void aCliWithoutTheToolServerFlagIsNotGivenIt() {
+        assertEquals(DENIED,
                 TerminalLaunchArgs.build(List.of(), TOOLS, knowing("--disallowed-tools"), CONFIG));
     }
 
@@ -98,7 +135,7 @@ class TerminalLaunchArgsTest {
     @Test
     void bypassIsAllowedNotEntered() {
         assertEquals(List.of("--allow-dangerously-skip-permissions"),
-                TerminalLaunchArgs.build(List.of(), BYPASS, CURRENT, CONFIG));
+                besidesTheDenyList(List.of(), BYPASS));
     }
 
     @Test
@@ -109,15 +146,15 @@ class TerminalLaunchArgsTest {
     @Test
     void aUsersOwnBypassFlagIsNotRepeated() {
         assertEquals(List.of(),
-                TerminalLaunchArgs.build(List.of("--allow-dangerously-skip-permissions"), BYPASS, CURRENT, CONFIG));
+                besidesTheDenyList(List.of("--allow-dangerously-skip-permissions"), BYPASS));
         assertEquals(List.of(),
-                TerminalLaunchArgs.build(List.of("--dangerously-skip-permissions"), BYPASS, CURRENT, CONFIG));
+                besidesTheDenyList(List.of("--dangerously-skip-permissions"), BYPASS));
     }
 
     @Test
     void remoteControlIsSwitchedOnAtLaunch() {
         assertEquals(List.of("--remote-control"),
-                TerminalLaunchArgs.build(List.of(), REMOTE, CURRENT, CONFIG));
+                besidesTheDenyList(List.of(), REMOTE));
     }
 
     @Test
@@ -127,11 +164,11 @@ class TerminalLaunchArgsTest {
 
     @Test
     void aUsersOwnRemoteControlFlagIsNotRepeated() {
-        assertEquals(List.of(), TerminalLaunchArgs.build(List.of("--rc"), REMOTE, CURRENT, CONFIG));
+        assertEquals(List.of(), besidesTheDenyList(List.of("--rc"), REMOTE));
         assertEquals(List.of(),
-                TerminalLaunchArgs.build(List.of("--remote-control", "desk"), REMOTE, CURRENT, CONFIG));
+                besidesTheDenyList(List.of("--remote-control", "desk"), REMOTE));
         assertEquals(List.of(),
-                TerminalLaunchArgs.build(List.of("--remote-control=desk"), REMOTE, CURRENT, CONFIG));
+                besidesTheDenyList(List.of("--remote-control=desk"), REMOTE));
     }
 
     @Test
@@ -146,7 +183,7 @@ class TerminalLaunchArgsTest {
     @Test
     void theInitialPermissionModeIsTheModeTheSessionStartsIn() {
         assertEquals(List.of("--permission-mode", "plan"),
-                TerminalLaunchArgs.build(List.of(), PLAN, CURRENT, CONFIG));
+                besidesTheDenyList(List.of(), PLAN));
     }
 
     @Test
@@ -157,12 +194,12 @@ class TerminalLaunchArgsTest {
     @Test
     void aUsersOwnStartingModeIsLeftAsTheyGaveIt() {
         assertEquals(List.of(),
-                TerminalLaunchArgs.build(List.of("--permission-mode", "acceptEdits"), PLAN, CURRENT, CONFIG));
+                besidesTheDenyList(List.of("--permission-mode", "acceptEdits"), PLAN));
         assertEquals(List.of(),
-                TerminalLaunchArgs.build(List.of("--permission-mode=acceptEdits"), PLAN, CURRENT, CONFIG));
+                besidesTheDenyList(List.of("--permission-mode=acceptEdits"), PLAN));
         // Starts the session in bypass, so it is a starting mode of the user's own too.
         assertEquals(List.of(),
-                TerminalLaunchArgs.build(List.of("--dangerously-skip-permissions"), PLAN, CURRENT, CONFIG));
+                besidesTheDenyList(List.of("--dangerously-skip-permissions"), PLAN));
     }
 
     @Test

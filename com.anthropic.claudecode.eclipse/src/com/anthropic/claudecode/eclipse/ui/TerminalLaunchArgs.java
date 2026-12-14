@@ -82,17 +82,19 @@ final class TerminalLaunchArgs {
         // Both flags take several values and both add to the user's own (verified against
         // CLI 2.1.287), so a server or a deny list in the Arguments preference stays in
         // force. --strict-mcp-config is the user saying "only mine", and is taken at that.
+        String deny = cliKnows.test(DISALLOWED_TOOLS) ? DISALLOWED_TOOLS
+                : cliKnows.test(DISALLOWED_TOOLS_OLD) ? DISALLOWED_TOOLS_OLD : null;
+        // No way to hide the diff tools means no server: see HIDDEN_TOOLS.
         if (options.mcpTools() && mcpConfigFile != null && !has(userArgs, STRICT_MCP_CONFIG)
-                && cliKnows.test(MCP_CONFIG)) {
-            String deny = cliKnows.test(DISALLOWED_TOOLS) ? DISALLOWED_TOOLS
-                    : cliKnows.test(DISALLOWED_TOOLS_OLD) ? DISALLOWED_TOOLS_OLD : null;
-            // No way to hide the diff tools means no server: see HIDDEN_TOOLS.
-            if (deny != null) {
-                args.add(MCP_CONFIG);
-                args.add(mcpConfigFile);
-                args.add(deny);
-                args.add(hiddenTools());
-            }
+                && cliKnows.test(MCP_CONFIG) && deny != null) {
+            args.add(MCP_CONFIG);
+            args.add(mcpConfigFile);
+        }
+        // Hidden without our server on the command line too: the user may have registered it
+        // with the CLI themselves. The CLI says nothing about a server it does not have.
+        if (deny != null) {
+            args.add(deny);
+            args.add(hiddenTools());
         }
 
         // The mode the session starts in, unless the user's own arguments already say:
@@ -130,6 +132,16 @@ final class TerminalLaunchArgs {
     static void applyHooks(JsonObject settings, String hooksJson) {
         if (hooksJson == null || hooksJson.isBlank()) return;
         settings.add("hooks", JsonParser.parseString(hooksJson));
+    }
+
+    /**
+     * Whether {@code screen}, what a terminal showed when its CLI ended, is the CLI refusing
+     * {@link #MCP_CONFIG} because of the organization's managed setting
+     * {@code disableSideloadFlags}. Told by the setting's name, as the native core does for
+     * the Claude Code view (sideload.rs); the terminal's width can cut it anywhere.
+     */
+    static boolean refusesServer(String screen) {
+        return screen != null && screen.replaceAll("\\s+", "").contains("disableSideloadFlags");
     }
 
     /** The {@code --mcp-config} file's contents: the plug-in's server on {@code port}. */

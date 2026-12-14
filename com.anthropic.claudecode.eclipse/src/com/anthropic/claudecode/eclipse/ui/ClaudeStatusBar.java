@@ -70,6 +70,9 @@ public final class ClaudeStatusBar extends Canvas {
     private static final int BAR_W_SHORT = 26;
     private static final int BAR_H = 6;
 
+    /** Perceived luminance (of 255) under which the bar's background counts as dark. */
+    private static final int DARK_BG_LUMINANCE = 128;
+
     // Reset moment shown in limit tooltips, formatted in the user's locale (e.g. "Jun 27, 2026, 2:30 PM").
     private static final DateTimeFormatter RESET_TIME_FORMAT =
             DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT);
@@ -82,7 +85,7 @@ public final class ClaudeStatusBar extends Canvas {
     private final Color trackColor;   // empty bar track
 
     // Theme colours (system, not disposed).
-    private final Color fgColor;      // labels / model name
+    private final Color fgColor;      // labels
     private final Color mutedColor;   // effort, "resets in …", placeholder
     private final Color sepColor;     // group separators
     private final Color borderColor;  // top delimiter line
@@ -154,6 +157,14 @@ public final class ClaudeStatusBar extends Canvas {
     }
 
     // ── Painting ────────────────────────────────────────────────────────────
+
+    /** The model name's colour: white where the bar is dark. Eclipse's dark theme restyles the
+     *  bar's background but not the system colours, which stay the desktop's: on Windows that was
+     *  black on dark grey. Asked on every paint, so a theme change applies with its repaint. */
+    private Color modelColor() {
+        boolean dark = ColorUtils.luminance(getBackground().getRGB()) < DARK_BG_LUMINANCE;
+        return dark ? getDisplay().getSystemColor(SWT.COLOR_WHITE) : fgColor;
+    }
 
     private void onPaint(PaintEvent ev) {
         GC gc = ev.gc;
@@ -522,7 +533,7 @@ public final class ClaudeStatusBar extends Canvas {
             int cx = x;
             boolean drawn = false;
             if (model != null) {
-                drawText(g, model, cx, midY, fgColor);
+                drawText(g, model, cx, midY, modelColor());
                 cx += mw;
                 drawn = true;
             }
