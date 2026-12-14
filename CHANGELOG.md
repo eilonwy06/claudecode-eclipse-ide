@@ -4,7 +4,27 @@ All notable changes to Claude Code for Eclipse are documented here.
 
 ---
 
-## [3.3.0] — 2026-12-05 *(current)*
+## [3.3.1] — 2026-12-14 *(current)*
+
+### Added
+- **Enable MCP tools integration** for the Claude Code view (Preferences › Claude Code): whether new conversations get the plugin's MCP tools. On by default.
+- **Show the time in the New Look** (Preferences › Claude Code): on hover, or always.
+- The plugin runs on Eclipse releases that have no Terminal, such as 2024-06, with the Claude Code view only ([@albertopasqualetto](https://github.com/albertopasqualetto), PR #265, issue #264).
+
+### Changed
+- In the New Look, a long message pinned to the top fades out at its end and opens with a click. Short ones show in full, without Show more.
+- In the New Look, the time shows on hover.
+- The New Look no longer shows the model and effort in the message box; they are in the status bar.
+- The status bar shows the model's name in white on dark themes.
+- Dictation and the Web history trust the certificates your system trusts, so they work behind a company proxy ([@albertopasqualetto](https://github.com/albertopasqualetto), PR #262).
+
+### Fixed
+- Claude starts when an organization's managed settings (`disableSideloadFlags`) do not allow the plugin's MCP tools. The conversation runs without them and says so.
+- Dictation goes on after a harmless microphone warning, and says why when the microphone stops ([@albertopasqualetto](https://github.com/albertopasqualetto), PR #263).
+
+---
+
+## [3.3.0] — 2026-12-05
 
 ### Added
 - **New Look** (Preferences › Claude Code): an optional layout for the Claude Code view. It moves the model into the message box, names tool results ("3 lines", "Found 2 files", "+2 −1"), words Focus view folds by what they did, shows MCP results as rows, stacks banners over the message box, and has a moon peeking over the message box. This emulates Claude Code for VS Code's new look.
