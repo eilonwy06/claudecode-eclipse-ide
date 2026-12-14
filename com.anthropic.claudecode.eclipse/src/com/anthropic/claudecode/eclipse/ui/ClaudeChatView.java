@@ -38,7 +38,7 @@ public class ClaudeChatView extends ViewPart {
     @Override
     public void createPartControl(Composite parent) {
         parent.setLayout(new FillLayout());
-        browser = new Browser(parent, SWT.NONE);
+        browser = new Browser(parent, SWT.EDGE); // Eclipse < 4.35 defaults to IE on Windows, which cannot run the page
 
         // Extract HWND for keyboard activation.
         try {

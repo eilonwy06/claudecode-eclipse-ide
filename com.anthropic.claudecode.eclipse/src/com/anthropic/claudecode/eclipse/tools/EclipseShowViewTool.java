@@ -15,6 +15,7 @@ import com.anthropic.claudecode.eclipse.editor.UiHelper;
 import com.anthropic.claudecode.eclipse.mcp.McpTool;
 import com.anthropic.claudecode.eclipse.mcp.McpToolResult;
 import com.anthropic.claudecode.eclipse.ui.ClaudeCliView;
+import com.anthropic.claudecode.eclipse.ui.TerminalAvailability;
 import com.anthropic.claudecode.eclipse.ui.ClaudeCodeView;
 import com.anthropic.claudecode.eclipse.ui.ClaudeGuiView;
 import com.google.gson.JsonArray;
@@ -187,6 +188,10 @@ public class EclipseShowViewTool implements McpTool {
 
         IViewDescriptor view = PlatformUI.getWorkbench().getViewRegistry().find(viewId);
         if (view == null) return unknownView(viewId);
+        // An activity only filters what is offered: showView by id still tries the view.
+        if (ClaudeCliView.VIEW_ID.equals(viewId) && !TerminalAvailability.isAvailable()) {
+            return McpToolResult.error("The Claude Terminal needs the Eclipse Terminal, which this Eclipse does not have.");
+        }
 
         page.showView(viewId, null, activate ? IWorkbenchPage.VIEW_ACTIVATE : IWorkbenchPage.VIEW_VISIBLE);
 

@@ -53,7 +53,7 @@ public final class TerminalOnlyUi {
 
     public static boolean isOn() {
         Activator activator = Activator.getDefault();
-        if (activator == null) return false;
+        if (activator == null || !TerminalAvailability.isAvailable()) return false;
         return activator.getPreferenceStore().getBoolean(Constants.PREF_TERMINAL_ONLY);
     }
 

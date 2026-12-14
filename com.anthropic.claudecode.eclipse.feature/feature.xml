@@ -48,12 +48,6 @@ SOFTWARE.
       <discovery label="Github site" url="https://github.com/eilonwy06/claudecode-eclipse-ide"/>
    </url>
 
-   <requires>
-      <import plugin="org.eclipse.terminal.control" version="1.0.0" match="compatible"/>
-      <import plugin="org.eclipse.terminal.connector.process" version="1.0.0" match="compatible"/>
-      <import plugin="org.eclipse.terminal.connector.local" version="1.0.0" match="compatible"/>
-   </requires>
-
    <plugin
          id="com.anthropic.claudecode.eclipse"
          version="0.0.0"/>

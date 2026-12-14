@@ -432,6 +432,10 @@ public class ClaudeCodeView extends ViewPart {
                 appendLog("[ERROR] No active workbench page.\n");
                 return;
             }
+            if (!TerminalAvailability.isAvailable()) {
+                appendLog("[ERROR] The Claude Terminal needs the Eclipse Terminal, which this Eclipse does not have.\n");
+                return;
+            }
             ClaudeCliView cliView = (ClaudeCliView) page.showView(ClaudeCliView.VIEW_ID);
             cliView.launchProcess(extraArgs);
         } catch (PartInitException e) {

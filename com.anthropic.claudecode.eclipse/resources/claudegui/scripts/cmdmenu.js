@@ -225,7 +225,7 @@ function cmdMenuRows() {
     // that conversation is not to be found.
     { id: 'terminal', sec: 'Customize', label: 'Open Claude in Terminal', icon: 'TERMINAL',
       tip: (t && t.sessionId) ? 'Open this session in the Terminal' : 'Open a new Claude instance in the Terminal',
-      show: () => tabInWorkspaceFolder(t), run: () => openTabInTerminal(t) },
+      show: () => !!window._openTerminalView && tabInWorkspaceFolder(t), run: () => openTabInTerminal(t) },
     // A git worktree for the tab's folder, opened as a folder of its own (clidialogs.js).
     { id: 'worktree', sec: 'Customize', label: 'Create Worktree', icon: 'BRANCH', run: () => openCreateWorktree() },
     { id: 'design', sec: 'Customize', label: 'Claude Design', icon: 'PALETTE',

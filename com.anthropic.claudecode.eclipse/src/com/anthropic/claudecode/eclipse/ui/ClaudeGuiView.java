@@ -396,7 +396,7 @@ public class ClaudeGuiView extends ViewPart implements IShowInTarget {
         // unscoped Ctrl+D would shadow delete-line in every editor.
         applyDictationKeyContext();
 
-        browser = new Browser(parent, SWT.NONE);
+        browser = new Browser(parent, SWT.EDGE); // Eclipse < 4.35 defaults to IE on Windows, which cannot run the page
         browser.setLayoutData(new org.eclipse.swt.layout.GridData(SWT.FILL, SWT.FILL, true, true));
         hookViewFocusContext();
 
@@ -1692,27 +1692,31 @@ public class ClaudeGuiView extends ViewPart implements IShowInTarget {
             if (a.length > 0 && a[0] instanceof String url) openExternal(url);
             return null;
         });
-        // Welcome screen's "Prefer the Terminal experience?" banner — activates the real
-        // Claude Terminal view (ClaudeCliView), the closest equivalent this plugin has to
-        // the reference product's single-view mode toggle (we have two separate views
-        // instead of one view with a mode setting).
-        openTerminalViewFn = new SimpleFunction(browser, "_openTerminalView", a -> {
-            try {
-                org.eclipse.ui.PlatformUI.getWorkbench().getActiveWorkbenchWindow().getActivePage()
-                        .showView("com.anthropic.claudecode.eclipse.ui.ClaudeCliView");
-            } catch (Exception ignored) {}
-            return null;
-        });
-        // "Open Claude in Terminal" on a tab that holds a conversation: (tab, session id,
-        // whether it is the view's last tab). The tab's conversation moves to the Claude
-        // Terminal, and the tab does not stay — the same conversation is not to run in two
-        // places — so it is asked first. asyncExec for the reasons _confirmCloseView gives.
-        openSessionInTerminalFn = new SimpleFunction(browser, "_openSessionInTerminal", a -> {
-            if (!(a.length > 1 && a[0] instanceof String tabId && a[1] instanceof String sessionId)) return null;
-            final boolean lastTab = a.length > 2 && Boolean.TRUE.equals(a[2]);
-            Display.getDefault().asyncExec(() -> openSessionInTerminal(tabId, sessionId, lastTab));
-            return null;
-        });
+        // Without the Eclipse Terminal (TerminalAvailability) neither function exists, and the
+        // page hides the banner and the "Open Claude in Terminal" row that call them.
+        if (TerminalAvailability.isAvailable()) {
+            // Welcome screen's "Prefer the Terminal experience?" banner — activates the real
+            // Claude Terminal view (ClaudeCliView), the closest equivalent this plugin has to
+            // the reference product's single-view mode toggle (we have two separate views
+            // instead of one view with a mode setting).
+            openTerminalViewFn = new SimpleFunction(browser, "_openTerminalView", a -> {
+                try {
+                    org.eclipse.ui.PlatformUI.getWorkbench().getActiveWorkbenchWindow().getActivePage()
+                            .showView("com.anthropic.claudecode.eclipse.ui.ClaudeCliView");
+                } catch (Exception ignored) {}
+                return null;
+            });
+            // "Open Claude in Terminal" on a tab that holds a conversation: (tab, session id,
+            // whether it is the view's last tab). The tab's conversation moves to the Claude
+            // Terminal, and the tab does not stay — the same conversation is not to run in two
+            // places — so it is asked first. asyncExec for the reasons _confirmCloseView gives.
+            openSessionInTerminalFn = new SimpleFunction(browser, "_openSessionInTerminal", a -> {
+                if (!(a.length > 1 && a[0] instanceof String tabId && a[1] instanceof String sessionId)) return null;
+                final boolean lastTab = a.length > 2 && Boolean.TRUE.equals(a[2]);
+                Display.getDefault().asyncExec(() -> openSessionInTerminal(tabId, sessionId, lastTab));
+                return null;
+            });
+        }
         // A tool line's file path (Read/Edit/Write/…) — root is the OWNING tab's working
         // directory, sent by the page since a relative path resolves against whichever
         // conversation the line belongs to, not necessarily the one on screen right now.

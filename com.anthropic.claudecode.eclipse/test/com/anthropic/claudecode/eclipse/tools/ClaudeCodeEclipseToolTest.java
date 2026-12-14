@@ -98,6 +98,18 @@ class ClaudeCodeEclipseToolTest {
     }
 
     @Test
+    void withoutTheEclipseTerminalTheClaudeTerminalIsNotOffered() {
+        JsonObject schema = new ClaudeCodeEclipseTool(ClaudeCodeEclipseTool.defaultModules(false)).inputSchema();
+        JsonArray modules = schema.getAsJsonObject("properties").getAsJsonObject("module").getAsJsonArray("enum");
+
+        assertEquals(2, modules.size());
+        assertEquals("claudeCodeView", modules.get(0).getAsString());
+        assertEquals("claudeIdeServer", modules.get(1).getAsString());
+        assertTrue(new ClaudeCodeEclipseTool(ClaudeCodeEclipseTool.defaultModules(false))
+                .execute(args("claudeTerminal", "listTabs")).isError());
+    }
+
+    @Test
     void aParameterTwoModulesShareIsDescribedForBoth() {
         JsonObject props = new ClaudeCodeEclipseTool().inputSchema().getAsJsonObject("properties");
 

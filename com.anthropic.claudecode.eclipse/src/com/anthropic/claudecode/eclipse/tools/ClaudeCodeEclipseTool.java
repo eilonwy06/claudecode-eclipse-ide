@@ -1,10 +1,13 @@
 package com.anthropic.claudecode.eclipse.tools;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import com.anthropic.claudecode.eclipse.mcp.McpTool;
 import com.anthropic.claudecode.eclipse.mcp.McpToolResult;
+import com.anthropic.claudecode.eclipse.ui.TerminalAvailability;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 
@@ -35,7 +38,15 @@ public class ClaudeCodeEclipseTool implements McpTool {
     private final Map<String, Module> modules = new LinkedHashMap<>();
 
     public ClaudeCodeEclipseTool() {
-        this(new ClaudeCodeViewModule(), new ClaudeTerminalModule(), new ClaudeIdeServerModule());
+        this(defaultModules(TerminalAvailability.isAvailable()));
+    }
+
+    /** The Claude Terminal module only where there is a Claude Terminal (see {@link TerminalAvailability}). */
+    static Module[] defaultModules(boolean terminalAvailable) {
+        List<Module> modules = new ArrayList<>(List.of(new ClaudeCodeViewModule()));
+        if (terminalAvailable) modules.add(new ClaudeTerminalModule());
+        modules.add(new ClaudeIdeServerModule());
+        return modules.toArray(Module[]::new);
     }
 
     ClaudeCodeEclipseTool(Module... modules) {

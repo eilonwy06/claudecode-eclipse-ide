@@ -137,7 +137,8 @@ function renderTerminalTip() {
   const first = t && t.pane && t.pane.firstElementChild;
   const welcome = !!first && (first.classList.contains('welcome') || (first.classList.contains('wc-wordmark')
       && !!first.nextElementSibling && first.nextElementSibling.classList.contains('welcome')));
-  const showing = welcome && !terminalBannerDismissed;
+  // No banner where there is no Claude Terminal to switch to (the bridge leaves the function out).
+  const showing = welcome && !terminalBannerDismissed && !!window._openTerminalView;
   el.hidden = !showing;
   // The new look's moon peeks over the message box while the conversation is empty (look.js).
   document.body.classList.toggle('on-welcome', welcome);

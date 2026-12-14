@@ -37,6 +37,9 @@ public class DebugModeSourceProvider extends AbstractSourceProvider {
     /** Must match the variable name declared in plugin.xml. */
     public static final String CODE_VIEW_VARIABLE = "com.anthropic.claudecode.eclipse.codeViewEnabled";
 
+    /** Must match the variable name declared in plugin.xml. Fixed for the session: see {@link TerminalAvailability}. */
+    public static final String TERMINAL_VARIABLE = "com.anthropic.claudecode.eclipse.terminalAvailable";
+
     private final IPropertyChangeListener prefListener = new IPropertyChangeListener() {
         @Override
         public void propertyChange(PropertyChangeEvent event) {
@@ -70,15 +73,16 @@ public class DebugModeSourceProvider extends AbstractSourceProvider {
 
     @Override
     public Map<String, Object> getCurrentState() {
-        Map<String, Object> state = new HashMap<>(2);
+        Map<String, Object> state = new HashMap<>(3);
         state.put(VARIABLE, Boolean.valueOf(DebugModeUi.isDebugEnabled()));
         state.put(CODE_VIEW_VARIABLE, Boolean.valueOf(!TerminalOnlyUi.isOn()));
+        state.put(TERMINAL_VARIABLE, Boolean.valueOf(TerminalAvailability.isAvailable()));
         return state;
     }
 
     @Override
     public String[] getProvidedSourceNames() {
-        return new String[] { VARIABLE, CODE_VIEW_VARIABLE };
+        return new String[] { VARIABLE, CODE_VIEW_VARIABLE, TERMINAL_VARIABLE };
     }
 
     @Override

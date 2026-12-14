@@ -358,7 +358,13 @@
                   commandId="com.anthropic.claudecode.eclipse.commands.activateCli"
                   label="Activate Claude Terminal"
                   mnemonic="L"
-                  style="push"/>
+                  style="push">
+               <visibleWhen checkEnabled="false">
+                  <with variable="com.anthropic.claudecode.eclipse.terminalAvailable">
+                     <equals value="true"/>
+                  </with>
+               </visibleWhen>
+            </command>
             <!-- Debug-only: visible only while debug mode is on (see debugMode source variable). -->
             <command
                   commandId="com.anthropic.claudecode.eclipse.commands.toggle"
@@ -376,12 +382,24 @@
                   commandId="com.anthropic.claudecode.eclipse.commands.sendSelection"
                   label="Send Selection to Claude Terminal"
                   mnemonic="S"
-                  style="push"/>
+                  style="push">
+               <visibleWhen checkEnabled="false">
+                  <with variable="com.anthropic.claudecode.eclipse.terminalAvailable">
+                     <equals value="true"/>
+                  </with>
+               </visibleWhen>
+            </command>
             <command
                   commandId="com.anthropic.claudecode.eclipse.commands.addFile"
                   label="Add File to Claude Terminal"
                   mnemonic="A"
-                  style="push"/>
+                  style="push">
+               <visibleWhen checkEnabled="false">
+                  <with variable="com.anthropic.claudecode.eclipse.terminalAvailable">
+                     <equals value="true"/>
+                  </with>
+               </visibleWhen>
+            </command>
             <command
                   commandId="com.anthropic.claudecode.eclipse.commands.sendSelectionToCode"
                   label="Send Selection to Claude Code"
@@ -413,11 +431,23 @@
             <command
                   commandId="com.anthropic.claudecode.eclipse.commands.sendSelection"
                   label="Send Selection to Claude Terminal"
-                  style="push"/>
+                  style="push">
+               <visibleWhen checkEnabled="false">
+                  <with variable="com.anthropic.claudecode.eclipse.terminalAvailable">
+                     <equals value="true"/>
+                  </with>
+               </visibleWhen>
+            </command>
             <command
                   commandId="com.anthropic.claudecode.eclipse.commands.addFile"
                   label="Add File to Claude Terminal"
-                  style="push"/>
+                  style="push">
+               <visibleWhen checkEnabled="false">
+                  <with variable="com.anthropic.claudecode.eclipse.terminalAvailable">
+                     <equals value="true"/>
+                  </with>
+               </visibleWhen>
+            </command>
             <command
                   commandId="com.anthropic.claudecode.eclipse.commands.sendSelectionToCode"
                   label="Send Selection to Claude Code"
@@ -447,7 +477,13 @@
                commandId="com.anthropic.claudecode.eclipse.commands.sendProblemsToTerminal"
                icon="icons/claude-16.png"
                label="Send to Claude Terminal"
-               style="push"/>
+               style="push">
+            <visibleWhen checkEnabled="false">
+               <with variable="com.anthropic.claudecode.eclipse.terminalAvailable">
+                  <equals value="true"/>
+               </with>
+            </visibleWhen>
+         </command>
          <command
                commandId="com.anthropic.claudecode.eclipse.commands.sendProblemsToCode"
                icon="icons/claude-16.png"
@@ -469,7 +505,13 @@
                commandId="com.anthropic.claudecode.eclipse.commands.sendConsoleToTerminal"
                icon="icons/claude-16.png"
                label="Send to Claude Terminal"
-               style="push"/>
+               style="push">
+            <visibleWhen checkEnabled="false">
+               <with variable="com.anthropic.claudecode.eclipse.terminalAvailable">
+                  <equals value="true"/>
+               </with>
+            </visibleWhen>
+         </command>
          <command
                commandId="com.anthropic.claudecode.eclipse.commands.sendConsoleToCode"
                icon="icons/claude-16.png"
@@ -489,9 +531,14 @@
                label="Send to Claude Terminal"
                style="push">
             <visibleWhen checkEnabled="false">
-               <with variable="activePartId">
-                  <equals value="org.eclipse.ui.console.ConsoleView"/>
-               </with>
+               <and>
+                  <with variable="activePartId">
+                     <equals value="org.eclipse.ui.console.ConsoleView"/>
+                  </with>
+                  <with variable="com.anthropic.claudecode.eclipse.terminalAvailable">
+                     <equals value="true"/>
+                  </with>
+               </and>
             </visibleWhen>
          </command>
          <command
@@ -520,7 +567,13 @@
                   icon="icons/claude-16.png"
                   label="Activate Claude Terminal"
                   style="push"
-                  tooltip="Activate Claude Terminal"/>
+                  tooltip="Activate Claude Terminal">
+               <visibleWhen checkEnabled="false">
+                  <with variable="com.anthropic.claudecode.eclipse.terminalAvailable">
+                     <equals value="true"/>
+                  </with>
+               </visibleWhen>
+            </command>
          </toolbar>
       </menuContribution>
    </extension>
@@ -617,6 +670,49 @@
             activityId="com.anthropic.claudecode.eclipse.activity.codeView"
             isEqualityPattern="true"
             pattern="com.anthropic.claudecode.eclipse/com.anthropic.claudecode.eclipse.commands.sendConsoleToCode"/>
+
+      <!-- Claude Terminal gating: the Platform terminal bundles are optional (Eclipse before
+           2025-09 has none), so without them the Claude Terminal view and the commands that
+           open it are filtered out, driven by the terminalAvailable source variable. The menu
+           and toolbar entries carry a visibleWhen on the same variable. -->
+      <activity
+            id="com.anthropic.claudecode.eclipse.activity.terminal"
+            name="Claude Terminal"
+            description="The Claude Terminal view and its commands. Off when the Eclipse Terminal is not installed.">
+         <enabledWhen>
+            <with variable="com.anthropic.claudecode.eclipse.terminalAvailable">
+               <equals value="true"/>
+            </with>
+         </enabledWhen>
+      </activity>
+      <activityPatternBinding
+            activityId="com.anthropic.claudecode.eclipse.activity.terminal"
+            isEqualityPattern="true"
+            pattern="com.anthropic.claudecode.eclipse/com.anthropic.claudecode.eclipse.ui.ClaudeCliView"/>
+      <activityPatternBinding
+            activityId="com.anthropic.claudecode.eclipse.activity.terminal"
+            isEqualityPattern="true"
+            pattern="com.anthropic.claudecode.eclipse/com.anthropic.claudecode.eclipse.commands.activateCli"/>
+      <activityPatternBinding
+            activityId="com.anthropic.claudecode.eclipse.activity.terminal"
+            isEqualityPattern="true"
+            pattern="com.anthropic.claudecode.eclipse/com.anthropic.claudecode.eclipse.commands.openTerminalHere"/>
+      <activityPatternBinding
+            activityId="com.anthropic.claudecode.eclipse.activity.terminal"
+            isEqualityPattern="true"
+            pattern="com.anthropic.claudecode.eclipse/com.anthropic.claudecode.eclipse.commands.sendSelection"/>
+      <activityPatternBinding
+            activityId="com.anthropic.claudecode.eclipse.activity.terminal"
+            isEqualityPattern="true"
+            pattern="com.anthropic.claudecode.eclipse/com.anthropic.claudecode.eclipse.commands.addFile"/>
+      <activityPatternBinding
+            activityId="com.anthropic.claudecode.eclipse.activity.terminal"
+            isEqualityPattern="true"
+            pattern="com.anthropic.claudecode.eclipse/com.anthropic.claudecode.eclipse.commands.sendProblemsToTerminal"/>
+      <activityPatternBinding
+            activityId="com.anthropic.claudecode.eclipse.activity.terminal"
+            isEqualityPattern="true"
+            pattern="com.anthropic.claudecode.eclipse/com.anthropic.claudecode.eclipse.commands.sendConsoleToTerminal"/>
    </extension>
 
    <!-- Publishes the debugMode and codeViewEnabled source variables used by the
@@ -629,6 +725,9 @@
                priorityLevel="workbench"/>
          <variable
                name="com.anthropic.claudecode.eclipse.codeViewEnabled"
+               priorityLevel="workbench"/>
+         <variable
+               name="com.anthropic.claudecode.eclipse.terminalAvailable"
                priorityLevel="workbench"/>
       </sourceProvider>
    </extension>
@@ -927,7 +1026,13 @@
                   commandId="com.anthropic.claudecode.eclipse.commands.openTerminalHere"
                   id="com.anthropic.claudecode.eclipse.menus.openTerminalHere"
                   label="Claude Terminal"
-                  style="push"/>
+                  style="push">
+               <visibleWhen checkEnabled="false">
+                  <with variable="com.anthropic.claudecode.eclipse.terminalAvailable">
+                     <equals value="true"/>
+                  </with>
+               </visibleWhen>
+            </command>
             <!-- adapt, not instanceof: the Package Explorer hands over Java-model
                  nodes (IJavaProject, IPackageFragment), not IResource. This is the
                  equivalent of the old contribution's adaptable="true", and casting

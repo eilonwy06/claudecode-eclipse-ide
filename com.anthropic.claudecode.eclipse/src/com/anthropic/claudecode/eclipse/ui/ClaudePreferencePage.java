@@ -303,12 +303,15 @@ public class ClaudePreferencePage extends FieldEditorPreferencePage implements I
             warnWhenEclipseTerminalIsTicked();
         }
 
-        terminalOnly = new BooleanFieldEditor(
-                Constants.PREF_TERMINAL_ONLY,
-                "Exclusively use terminal. Launch Claude in the terminal instead of the native UI. "
-                        + "Disables Claude Code view.",
-                getFieldEditorParent());
-        addField(terminalOnly);
+        // The Claude Terminal's options only where there is one (see TerminalAvailability).
+        if (TerminalAvailability.isAvailable()) {
+            terminalOnly = new BooleanFieldEditor(
+                    Constants.PREF_TERMINAL_ONLY,
+                    "Exclusively use terminal. Launch Claude in the terminal instead of the native UI. "
+                            + "Disables Claude Code view.",
+                    getFieldEditorParent());
+            addField(terminalOnly);
+        }
 
         // Reaches both views as well. The name, the description and the values are the VS
         // Code extension's for this setting (claudeCode.initialPermissionMode), verbatim;
@@ -333,23 +336,25 @@ public class ClaudePreferencePage extends FieldEditorPreferencePage implements I
                 new String[][] { { "Never", "0" }, { "1 day", "1" }, { "2 days", "2" }, { "7 days", "7" },
                         { "14 days", "14" } }));
 
-        addSectionHeading("Claude Terminal view configuration:", true);
+        if (TerminalAvailability.isAvailable()) {
+            addSectionHeading("Claude Terminal view configuration:", true);
 
-        addField(new BooleanFieldEditor(
-                Constants.PREF_AUTO_START,
-                "Open new Claude Terminal automatically on Eclipse launch",
-                getFieldEditorParent()));
-
-        addField(new BooleanFieldEditor(
-                Constants.PREF_TERMINAL_MCP_TOOLS,
-                "Enable MCP tools integration.",
-                getFieldEditorParent()));
-
-        if (overlayScrollbarsInUse(getFieldEditorParent())) {
             addField(new BooleanFieldEditor(
-                    Constants.PREF_CLI_PERSISTENT_SCROLLBAR,
-                    "Persistent vertical scrollbar",
+                    Constants.PREF_AUTO_START,
+                    "Open new Claude Terminal automatically on Eclipse launch",
                     getFieldEditorParent()));
+
+            addField(new BooleanFieldEditor(
+                    Constants.PREF_TERMINAL_MCP_TOOLS,
+                    "Enable MCP tools integration.",
+                    getFieldEditorParent()));
+
+            if (overlayScrollbarsInUse(getFieldEditorParent())) {
+                addField(new BooleanFieldEditor(
+                        Constants.PREF_CLI_PERSISTENT_SCROLLBAR,
+                        "Persistent vertical scrollbar",
+                        getFieldEditorParent()));
+            }
         }
 
         codeViewHeading = addSectionHeading("Claude Code view configuration:", true);
