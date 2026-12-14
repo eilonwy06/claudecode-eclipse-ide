@@ -22,7 +22,7 @@ base64         = "0.23"
 # target for rustls, so it adds no compile step.
 ring           = "0.17"
 vt100          = "0.18"
-ureq           = { version = "3", features = ["json"] }
+ureq           = { version = "3", features = ["json", "platform-verifier"] }
 qrcode = { version = "0.15.0", default-features = false }
 # The composer's @-mention file list: ripgrep's own gitignore-aware walker.
 ignore          = "0.4"
@@ -36,7 +36,7 @@ ignore          = "0.4"
 #
 # All pure Rust: the nine-target build has no C++ cross-toolchain.
 rubato          = "5.0"
-tokio-tungstenite = { version = "0.30", default-features = false, features = ["connect", "rustls-tls-webpki-roots"] }
+tokio-tungstenite = { version = "0.30", default-features = false, features = ["connect", "rustls-tls-native-roots"] }
 
 # Capture. Windows and macOS go through cpal, whose audio frameworks ship with the
 # OS. Linux and FreeBSD do NOT: cpal links libasound, which makes libasound.so.2 a
